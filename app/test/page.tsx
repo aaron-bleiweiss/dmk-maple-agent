@@ -7,7 +7,7 @@ export default function TestPage() {
       <p>Testing the chat widget embed</p>
       <Script
         src="/widget.js"
-        data-api="http://localhost:3001"
+        data-api=""
         data-accent-color="#4A90D9"
         data-greeting="Hi! How can we help you today?"
         strategy="afterInteractive"
