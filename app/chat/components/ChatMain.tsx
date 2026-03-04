@@ -1,0 +1,391 @@
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
+
+interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
+
+interface ChatMainProps {
+  sessionId: string | null;
+  onSessionCreated: (sessionId: string, title: string) => void;
+  onToggleSidebar: () => void;
+}
+
+const URL_REGEX = /https?:\/\/[^\s<>"')\]]+/g;
+
+function linkify(text: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = URL_REGEX.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const url = match[0];
+    parts.push(
+      <a
+        key={match.index}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-blue-400 underline hover:text-blue-300 break-all"
+      >
+        {url}
+      </a>
+    );
+    lastIndex = match.index + url.length;
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
+const SUGGESTED_QUESTIONS = [
+  "What products does DMK offer?",
+  "How can I contact support?",
+  "Tell me about your services",
+];
+
+export default function ChatMain({
+  sessionId,
+  onSessionCreated,
+  onToggleSidebar,
+}: ChatMainProps) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [streamingText, setStreamingText] = useState("");
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const userScrolledUp = useRef(false);
+  const activeSessionRef = useRef(sessionId);
+
+  // Track active session
+  useEffect(() => {
+    activeSessionRef.current = sessionId;
+  }, [sessionId]);
+
+  // Load history when sessionId changes
+  useEffect(() => {
+    setMessages([]);
+    setStreamingText("");
+    setLoaded(false);
+    if (!sessionId) {
+      setLoaded(true);
+      return;
+    }
+    fetch(`/api/chat/history?sessionId=${encodeURIComponent(sessionId)}`)
+      .then((res) => (res.ok ? res.json() : { messages: [] }))
+      .then((data) => {
+        if (activeSessionRef.current === sessionId) {
+          setMessages(
+            (data.messages || []).map(
+              (m: { role: string; content: string }) => ({
+                role: m.role as "user" | "assistant",
+                content: m.content,
+              })
+            )
+          );
+          setLoaded(true);
+        }
+      })
+      .catch(() => setLoaded(true));
+  }, [sessionId]);
+
+  // Auto-scroll
+  const scrollToBottom = useCallback((force = false) => {
+    if (!messagesRef.current) return;
+    if (force || !userScrolledUp.current) {
+      messagesRef.current.scrollTo({
+        top: messagesRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, streamingText, scrollToBottom]);
+
+  const handleScroll = useCallback(() => {
+    if (!messagesRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = messagesRef.current;
+    const isNearBottom = scrollHeight - scrollTop - clientHeight < 60;
+    userScrolledUp.current = !isNearBottom;
+    setShowScrollBtn(!isNearBottom);
+  }, []);
+
+  // Send message
+  const handleSend = useCallback(
+    async (text?: string) => {
+      const msg = (text || input).trim();
+      if (!msg || isSending) return;
+      setInput("");
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+      }
+      setIsSending(true);
+      setIsStreaming(true);
+
+      const userMsg: Message = { role: "user", content: msg };
+      setMessages((prev) => [...prev, userMsg]);
+      setStreamingText("");
+
+      let currentSessionId = sessionId;
+      let firstChunk = true;
+      let accumulated = "";
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: msg, sessionId: currentSessionId }),
+        });
+
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error("No reader");
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let eventType = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (line.startsWith("event: ")) {
+              eventType = line.slice(7).trim();
+            } else if (line.startsWith("data: ")) {
+              try {
+                const parsed = JSON.parse(line.slice(6));
+                if (eventType === "metadata") {
+                  currentSessionId = parsed.sessionId;
+                  if (!sessionId) {
+                    onSessionCreated(parsed.sessionId, msg.slice(0, 60));
+                  }
+                } else if (eventType === "delta") {
+                  if (firstChunk) firstChunk = false;
+                  accumulated += parsed.text;
+                  setStreamingText(accumulated);
+                }
+              } catch {
+                /* skip */
+              }
+              eventType = "";
+            }
+          }
+        }
+
+        // Finalize: move streaming text to messages
+        if (accumulated) {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: accumulated },
+          ]);
+        }
+      } catch {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: "Something went wrong. Please try again.",
+          },
+        ]);
+      }
+
+      setStreamingText("");
+      setIsStreaming(false);
+      setIsSending(false);
+      textareaRef.current?.focus();
+    },
+    [input, isSending, sessionId, onSessionCreated]
+  );
+
+  // Textarea auto-resize
+  const handleInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setInput(e.target.value);
+      const ta = e.target;
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, 76) + "px";
+    },
+    []
+  );
+
+  // Key handler
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    },
+    [handleSend]
+  );
+
+  const isWelcomeState = loaded && messages.length === 0 && !sessionId;
+
+  return (
+    <main className="flex-1 flex flex-col min-w-0">
+      {/* Mobile top bar */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 md:hidden">
+        <button
+          onClick={onToggleSidebar}
+          className="text-gray-400 hover:text-white"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-6 h-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 6h16M4 12h16M4 18h16"
+            />
+          </svg>
+        </button>
+        <span className="text-sm font-medium text-gray-300">DMK Chat</span>
+      </div>
+
+      {/* Messages area */}
+      <div
+        ref={messagesRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 md:px-8 py-6"
+      >
+        <div className="max-w-3xl mx-auto space-y-4">
+          {isWelcomeState && (
+            <div className="flex flex-col items-center justify-center py-20">
+              <h2 className="text-2xl font-semibold text-white mb-2">
+                Hi! How can we help you today?
+              </h2>
+              <p className="text-gray-400 mb-8">
+                Ask us anything about DMK.
+              </p>
+              <div className="flex flex-wrap gap-3 justify-center">
+                {SUGGESTED_QUESTIONS.map((q, i) => (
+                  <button
+                    key={i}
+                    onClick={() => handleSend(q)}
+                    className="px-4 py-2 rounded-full border border-gray-700 text-gray-300 text-sm hover:bg-gray-800 transition"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((msg, i) => (
+            <div
+              key={i}
+              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`
+                  max-w-[80%] rounded-2xl px-4 py-3 whitespace-pre-wrap text-sm leading-relaxed
+                  ${
+                    msg.role === "user"
+                      ? "bg-blue-600 text-white rounded-br-sm"
+                      : "bg-gray-800 text-gray-100 rounded-bl-sm"
+                  }
+                `}
+              >
+                {msg.role === "assistant" ? linkify(msg.content) : msg.content}
+              </div>
+            </div>
+          ))}
+
+          {/* Streaming response */}
+          {isStreaming && streamingText && (
+            <div className="flex justify-start">
+              <div className="max-w-[80%] rounded-2xl rounded-bl-sm px-4 py-3 bg-gray-800 text-gray-100 whitespace-pre-wrap text-sm leading-relaxed">
+                {linkify(streamingText)}
+              </div>
+            </div>
+          )}
+
+          {/* Typing indicator */}
+          {isStreaming && !streamingText && (
+            <div className="flex justify-start">
+              <div className="bg-gray-800 rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1 items-center">
+                <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "200ms" }} />
+                <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "400ms" }} />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Scroll to bottom */}
+      {showScrollBtn && (
+        <div className="flex justify-center -mt-12 relative z-10">
+          <button
+            onClick={() => scrollToBottom(true)}
+            className="bg-gray-800 border border-gray-700 rounded-full p-2 shadow-lg hover:bg-gray-700 transition"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-4 h-4 text-gray-300"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Input area */}
+      <div className="border-t border-gray-800 px-4 md:px-8 py-4">
+        <div className="max-w-3xl mx-auto flex items-end gap-3">
+          <textarea
+            ref={textareaRef}
+            value={input}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            placeholder="Type a message..."
+            disabled={isSending}
+            rows={1}
+            className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 resize-none outline-none focus:border-gray-500 transition disabled:opacity-50 max-h-[76px] overflow-y-auto"
+          />
+          <button
+            onClick={() => handleSend()}
+            disabled={isSending || !input.trim()}
+            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl px-4 py-3 transition flex-shrink-0"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-5 h-5"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}

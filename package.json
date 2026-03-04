@@ -1,0 +1,37 @@
+{
+  "name": "dmk-chat-agent",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npx next dev -p 3001",
+    "build": "node widget/build.js && next build",
+    "build:widget": "node widget/build.js",
+    "start": "next start",
+    "lint": "eslint",
+    "setup:vector-store": "npx ts-node scripts/setup-vector-store.ts",
+    "scrape": "npx ts-node scripts/scrape-site.ts"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "dotenv": "^17.3.1",
+    "esbuild": "^0.27.3",
+    "firebase-admin": "^13.7.0",
+    "next": "16.1.6",
+    "openai": "^6.25.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "recharts": "^3.7.0",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/uuid": "^10.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.6",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
