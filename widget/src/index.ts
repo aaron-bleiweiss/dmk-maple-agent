@@ -7,8 +7,7 @@ import { createWidget } from "./chat-widget";
 
   if (!scriptTag) return;
 
-  const apiBase = scriptTag.getAttribute("data-api") || "";
-  if (!apiBase) return;
+  const apiBase = scriptTag.getAttribute("data-api") ?? "";
 
   const accentColor = scriptTag.getAttribute("data-accent-color") || "#4A90D9";
   const position = scriptTag.getAttribute("data-position") || "bottom-right";
