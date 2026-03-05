@@ -17,7 +17,7 @@ function stripMarkdown(text: string): string {
   return text
     .replace(/^#{1,3}\s+/gm, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\u2014/g, ",");
+    .replace(/\u2014/g, " - ");
 }
 
 const URL_REGEX = /https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,!?]/g;

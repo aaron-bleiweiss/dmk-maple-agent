@@ -235,7 +235,7 @@ export function createWidget(config: WidgetConfig): void {
     return text
       .replace(/^#{1,3}\s+/gm, "")
       .replace(/\*\*(.+?)\*\*/g, "$1")
-      .replace(/\u2014/g, ",");
+      .replace(/\u2014/g, " - ");
   }
 
   function linkifyText(text: string): string {
@@ -350,7 +350,7 @@ export function createWidget(config: WidgetConfig): void {
           }
           accumulatedText += data.text;
           if (assistantMsgEl) {
-            assistantMsgEl.textContent = accumulatedText;
+            assistantMsgEl.innerHTML = linkifyText(accumulatedText);
             scrollToBottom();
           }
         },
