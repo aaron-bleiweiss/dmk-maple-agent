@@ -115,7 +115,7 @@ function exportFlaggedCSV(flagged: FlaggedQuestion[], includeResolved: boolean) 
   URL.revokeObjectURL(url);
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ idToken }: { idToken: string }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -135,7 +135,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch("/api/admin/resolve", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ messageId }),
       });
       if (res.ok && stats) {
@@ -156,7 +156,10 @@ export default function AdminDashboard() {
   async function handleToggleChat() {
     setToggling(true);
     try {
-      const res = await fetch("/api/admin/toggle-chat", { method: "POST" });
+      const res = await fetch("/api/admin/toggle-chat", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
       if (res.ok) {
         const data = await res.json();
         setChatEnabled(data.enabled);
@@ -173,7 +176,10 @@ export default function AdminDashboard() {
   async function handleClearErrors() {
     setClearingErrors(true);
     try {
-      const res = await fetch("/api/admin/clear-errors", { method: "POST" });
+      const res = await fetch("/api/admin/clear-errors", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
       if (res.ok && stats) {
         setStats({
           ...stats,
@@ -191,7 +197,9 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
-    fetch("/api/admin/stats")
+    fetch("/api/admin/stats", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    })
       .then((res) => {
         if (res.status === 401) throw new Error("Unauthorized");
         if (!res.ok) throw new Error("Failed to load");

@@ -1,8 +1,10 @@
 import { initializeApp, getApps, cert, App } from "firebase-admin/app";
 import { getFirestore, Firestore } from "firebase-admin/firestore";
+import { getAuth as getAdminAuthFn, Auth } from "firebase-admin/auth";
 
 let app: App;
 let db: Firestore;
+let adminAuth: Auth;
 
 function getApp(): App {
   if (!app) {
@@ -26,4 +28,11 @@ export function getDb(): Firestore {
     db = getFirestore(getApp());
   }
   return db;
+}
+
+export function getAdminAuth(): Auth {
+  if (!adminAuth) {
+    adminAuth = getAdminAuthFn(getApp());
+  }
+  return adminAuth;
 }

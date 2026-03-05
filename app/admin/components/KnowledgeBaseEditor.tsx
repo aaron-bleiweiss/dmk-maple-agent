@@ -11,7 +11,7 @@ interface Version {
 
 const ACCENT = "#275B4E";
 
-export default function KnowledgeBaseEditor() {
+export default function KnowledgeBaseEditor({ idToken }: { idToken: string }) {
   const [content, setContent] = useState("");
   const [savedContent, setSavedContent] = useState("");
   const [lastModified, setLastModified] = useState<string | null>(null);
@@ -29,7 +29,9 @@ export default function KnowledgeBaseEditor() {
 
   const loadContent = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/knowledge-base");
+      const res = await fetch("/api/admin/knowledge-base", {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
       if (!res.ok) throw new Error("Failed to load");
       const data = await res.json();
       setContent(data.content);
@@ -68,7 +70,7 @@ export default function KnowledgeBaseEditor() {
     try {
       const res = await fetch("/api/admin/knowledge-base", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ content }),
       });
       const data = await res.json();
@@ -94,7 +96,9 @@ export default function KnowledgeBaseEditor() {
     setLoadingVersions(true);
     setPreviewVersion(null);
     try {
-      const res = await fetch("/api/admin/knowledge-base/versions");
+      const res = await fetch("/api/admin/knowledge-base/versions", {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
       if (!res.ok) throw new Error("Failed to load versions");
       const data = await res.json();
       setVersions(data.versions);
@@ -110,7 +114,7 @@ export default function KnowledgeBaseEditor() {
     try {
       const res = await fetch("/api/admin/knowledge-base/versions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ versionId: version.id }),
       });
       if (!res.ok) throw new Error("Failed to load version");

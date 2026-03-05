@@ -1,15 +1,10 @@
 import { NextRequest } from "next/server";
 import { getDb } from "@/lib/firebase-admin";
-import { cookies } from "next/headers";
+import { verifyAdmin } from "@/lib/admin-auth";
 
-async function isAuthenticated(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("admin_token")?.value;
-  return token === process.env.ADMIN_PASSWORD;
-}
-
-export async function GET() {
-  if (!(await isAuthenticated())) {
+export async function GET(request: NextRequest) {
+  const admin = await verifyAdmin(request);
+  if (!admin) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -42,7 +37,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await isAuthenticated())) {
+  const admin = await verifyAdmin(request);
+  if (!admin) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

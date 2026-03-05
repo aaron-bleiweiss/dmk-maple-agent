@@ -212,40 +212,42 @@ export async function POST(request: NextRequest) {
           controller.enqueue(encoder.encode(`event: done\ndata: {}\n\n`));
           controller.close();
 
-          // Post-stream processing
+          // Post-stream processing (fire-and-forget — user already has their answer)
           const responseTimeMs = Date.now() - startTime;
           const totalTokens = inputTokens + outputTokens;
           console.log("[Chat API] Stream completed:", responseTimeMs, "ms | Tokens: in=" + inputTokens + " out=" + outputTokens + " total=" + totalTokens);
           const flagged = fullText.includes("[NO_ANSWER]");
           const cleanedText = fullText.replace("[NO_ANSWER]", "").trim();
 
-          // Save assistant message
-          await db.collection("chat_messages").add({
-            sessionId,
-            conversationId,
-            role: "assistant",
-            content: cleanedText,
-            flagged,
-            responseTimeMs,
-            tokensUsed: {
-              input: inputTokens,
-              output: outputTokens,
-              total: inputTokens + outputTokens,
-            },
-            createdAt: FieldValue.serverTimestamp(),
+          // Save assistant message + update session (non-blocking)
+          Promise.all([
+            db.collection("chat_messages").add({
+              sessionId,
+              conversationId,
+              role: "assistant",
+              content: cleanedText,
+              flagged,
+              responseTimeMs,
+              tokensUsed: {
+                input: inputTokens,
+                output: outputTokens,
+                total: inputTokens + outputTokens,
+              },
+              createdAt: FieldValue.serverTimestamp(),
+            }),
+            db
+              .collection("chat_sessions")
+              .doc(conversationId)
+              .update({
+                lastMessageAt: FieldValue.serverTimestamp(),
+                messageCount: FieldValue.increment(2),
+                openaiResponseId: responseId,
+              }),
+          ]).catch((err) => {
+            console.error("[Chat API] Post-stream save failed:", err instanceof Error ? err.message : err);
           });
-
-          // Update session
-          await db
-            .collection("chat_sessions")
-            .doc(conversationId)
-            .update({
-              lastMessageAt: FieldValue.serverTimestamp(),
-              messageCount: FieldValue.increment(2),
-              openaiResponseId: responseId,
-            });
         } catch (err) {
-          await logError(err, "POST /api/chat - stream processing", sessionId);
+          // Stream-level error (OpenAI stream failure, etc.)
           try {
             controller.enqueue(
               encoder.encode(
@@ -256,6 +258,7 @@ export async function POST(request: NextRequest) {
           } catch {
             // Controller may already be closed
           }
+          await logError(err, "POST /api/chat - stream processing", sessionId);
         }
       },
     });
