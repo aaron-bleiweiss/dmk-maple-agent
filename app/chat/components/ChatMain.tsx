@@ -20,14 +20,24 @@ function stripMarkdown(text: string): string {
     .replace(/\u2014/g, ",");
 }
 
-const URL_REGEX = /https?:\/\/[^\s<>"')\]]+/g;
+const URL_REGEX = /https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,!?]/g;
 
 function textWithBreaks(str: string, keyPrefix: string): React.ReactNode[] {
   const result: React.ReactNode[] = [];
   const lines = str.split("\n");
   for (let i = 0; i < lines.length; i++) {
     if (i > 0) result.push(<br key={`${keyPrefix}-br-${i}`} />);
-    if (lines[i]) result.push(lines[i]);
+    if (lines[i]) {
+      if (/^- /.test(lines[i])) {
+        result.push(
+          <span key={`${keyPrefix}-li-${i}`} style={{ display: "inline-block", paddingLeft: 16, textIndent: -16 }}>
+            {lines[i]}
+          </span>
+        );
+      } else {
+        result.push(lines[i]);
+      }
+    }
   }
   return result;
 }

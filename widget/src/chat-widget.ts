@@ -247,10 +247,16 @@ export function createWidget(config: WidgetConfig): void {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
     const linked = escaped.replace(
-      /https?:\/\/[^\s<>"')\]]+/g,
+      /https?:\/\/[^\s<>&"')\]]+[^\s<>&"')\].,!?]/g,
       (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
-    return linked.replace(/\n/g, "<br>");
+    // Convert newlines to <br>, with hanging indent for bullet lines
+    return linked.split("\n").map((line) => {
+      if (/^- /.test(line)) {
+        return `<span style="display:inline-block;padding-left:16px;text-indent:-16px">${line}</span>`;
+      }
+      return line;
+    }).join("<br>");
   }
 
   function addMessage(role: string, content: string): HTMLElement {

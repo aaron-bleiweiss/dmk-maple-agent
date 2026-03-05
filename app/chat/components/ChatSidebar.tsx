@@ -117,7 +117,7 @@ export default function ChatSidebar({
                   key={convo.sessionId}
                   onClick={() => onSelectConversation(convo.sessionId)}
                   className={`
-                    w-full text-left px-3 py-2 rounded-lg text-sm truncate transition
+                    w-full text-left px-3 py-2 rounded-lg text-sm transition
                     ${
                       convo.sessionId === activeSessionId
                         ? "bg-[#275B4E] text-white"
@@ -125,9 +125,17 @@ export default function ChatSidebar({
                     }
                   `}
                 >
-                  {convo.title.length > 50
-                    ? convo.title.slice(0, 50) + "\u2026"
-                    : convo.title}
+                  <span
+                    className="block"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {convo.title}
+                  </span>
                 </button>
               ))}
             </div>
