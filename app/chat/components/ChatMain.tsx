@@ -95,10 +95,21 @@ export default function ChatMain({
   const [isStreaming, setIsStreaming] = useState(false);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [chatDisabled, setChatDisabled] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const userScrolledUp = useRef(false);
   const activeSessionRef = useRef(sessionId);
+
+  // Check chat enabled status
+  useEffect(() => {
+    fetch("/api/health")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.status === "disabled") setChatDisabled(true);
+      })
+      .catch(() => {});
+  }, []);
 
   // Track active session
   useEffect(() => {
@@ -302,7 +313,15 @@ export default function ChatMain({
         className="flex-1 overflow-y-auto px-4 md:px-8 py-6"
       >
         <div className="max-w-3xl mx-auto space-y-4">
-          {isWelcomeState && (
+          {chatDisabled && (
+            <div className="flex flex-col items-center justify-center py-20">
+              <p className="text-gray-400 text-lg">
+                Chat is temporarily unavailable. Please check back later.
+              </p>
+            </div>
+          )}
+
+          {!chatDisabled && isWelcomeState && (
             <div className="flex flex-col items-center justify-center py-20">
               <h2 className="text-2xl font-semibold text-[#1a1a1a] mb-2">
                 Hi! How can we help you today?
@@ -389,7 +408,7 @@ export default function ChatMain({
       )}
 
       {/* Input area */}
-      <div className="border-t border-gray-200 px-4 md:px-8 py-4">
+      {!chatDisabled && <div className="border-t border-gray-200 px-4 md:px-8 py-4">
         <div className="max-w-3xl mx-auto flex items-end gap-3">
           <textarea
             ref={textareaRef}
@@ -416,7 +435,7 @@ export default function ChatMain({
             </svg>
           </button>
         </div>
-      </div>
+      </div>}
     </main>
   );
 }
