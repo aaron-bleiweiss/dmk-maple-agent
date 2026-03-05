@@ -231,9 +231,18 @@ export function createWidget(config: WidgetConfig): void {
   }
 
   // --- Message helpers ---
+  function stripMarkdown(text: string): string {
+    return text
+      .replace(/^#{1,3}\s+/gm, "")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/^\s*[-*]\s+/gm, "")
+      .replace(/^\s*\d+\.\s+/gm, "");
+  }
+
   function linkifyText(text: string): string {
+    const stripped = stripMarkdown(text);
     // Escape HTML first, then convert URLs to links
-    const escaped = text
+    const escaped = stripped
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")

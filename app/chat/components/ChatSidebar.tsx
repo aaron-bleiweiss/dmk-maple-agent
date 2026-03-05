@@ -71,9 +71,20 @@ export default function ChatSidebar({
           ${isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
         `}
       >
-        {/* Company name */}
+        {/* Company logo */}
         <div className="p-4 border-b border-[#275B4E]/30">
-          <h1 className="text-lg font-semibold text-white">DMK</h1>
+          <img src="/logo-white.svg" alt="DMK" style={{ width: '80px' }} />
+          <a
+            href="https://dannemking.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 transition mt-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-3 h-3">
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+            dannemking.com
+          </a>
         </div>
 
         {/* New Chat button */}

@@ -13,15 +13,24 @@ interface ChatMainProps {
   onToggleSidebar: () => void;
 }
 
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/^#{1,3}\s+/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/^\s*[-*]\s+/gm, "")
+    .replace(/^\s*\d+\.\s+/gm, "");
+}
+
 const URL_REGEX = /https?:\/\/[^\s<>"')\]]+/g;
 
 function linkify(text: string): React.ReactNode[] {
+  const cleaned = stripMarkdown(text);
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = URL_REGEX.exec(text)) !== null) {
+  while ((match = URL_REGEX.exec(cleaned)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
+      parts.push(cleaned.slice(lastIndex, match.index));
     }
     const url = match[0];
     parts.push(
@@ -37,8 +46,8 @@ function linkify(text: string): React.ReactNode[] {
     );
     lastIndex = match.index + url.length;
   }
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
+  if (lastIndex < cleaned.length) {
+    parts.push(cleaned.slice(lastIndex));
   }
   return parts;
 }
@@ -295,25 +304,22 @@ export default function ChatMain({
               key={i}
               className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
-              <div
-                className={`
-                  max-w-[80%] rounded-2xl px-4 py-3 whitespace-pre-wrap text-sm leading-relaxed
-                  ${
-                    msg.role === "user"
-                      ? "bg-[#275B4E] text-white rounded-br-sm"
-                      : "bg-[#f0f0f0] text-[#1a1a1a] rounded-bl-sm"
-                  }
-                `}
-              >
-                {msg.role === "assistant" ? linkify(msg.content) : msg.content}
-              </div>
+              {msg.role === "user" ? (
+                <div className="max-w-[80%] rounded-2xl rounded-br-sm px-4 py-3 bg-[#275B4E] text-white whitespace-pre-wrap text-sm leading-relaxed">
+                  {msg.content}
+                </div>
+              ) : (
+                <div className="max-w-[80%] whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a1a]">
+                  {linkify(msg.content)}
+                </div>
+              )}
             </div>
           ))}
 
           {/* Streaming response */}
           {isStreaming && streamingText && (
             <div className="flex justify-start">
-              <div className="max-w-[80%] rounded-2xl rounded-bl-sm px-4 py-3 bg-[#f0f0f0] text-[#1a1a1a] whitespace-pre-wrap text-sm leading-relaxed">
+              <div className="max-w-[80%] whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a1a]">
                 {linkify(streamingText)}
               </div>
             </div>
