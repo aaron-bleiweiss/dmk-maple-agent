@@ -30,7 +30,7 @@ function linkify(text: string): React.ReactNode[] {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-blue-400 underline hover:text-blue-300 break-all"
+        className="text-[#275B4E] underline hover:text-[#1e4a3f] break-all"
       >
         {url}
       </a>
@@ -300,7 +300,7 @@ export default function ChatMain({
                   max-w-[80%] rounded-2xl px-4 py-3 whitespace-pre-wrap text-sm leading-relaxed
                   ${
                     msg.role === "user"
-                      ? "bg-blue-600 text-white rounded-br-sm"
+                      ? "bg-[#275B4E] text-white rounded-br-sm"
                       : "bg-gray-800 text-gray-100 rounded-bl-sm"
                   }
                 `}
@@ -368,12 +368,12 @@ export default function ChatMain({
             placeholder="Type a message..."
             disabled={isSending}
             rows={1}
-            className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 resize-none outline-none focus:border-gray-500 transition disabled:opacity-50 max-h-[76px] overflow-y-auto"
+            className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 resize-none outline-none focus:border-[#275B4E] transition disabled:opacity-50 max-h-[76px] overflow-y-auto"
           />
           <button
             onClick={() => handleSend()}
             disabled={isSending || !input.trim()}
-            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl px-4 py-3 transition flex-shrink-0"
+            className="bg-[#275B4E] hover:bg-[#1e4a3f] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl px-4 py-3 transition flex-shrink-0"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

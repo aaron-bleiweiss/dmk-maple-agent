@@ -66,13 +66,13 @@ export default function ChatSidebar({
       <aside
         className={`
           fixed md:relative z-50 md:z-0
-          w-[280px] h-full bg-gray-950 border-r border-gray-800
+          w-[280px] h-full bg-[#0F3029] border-r border-[#275B4E]/30
           flex flex-col transition-transform duration-200
           ${isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
         `}
       >
         {/* Company name */}
-        <div className="p-4 border-b border-gray-800">
+        <div className="p-4 border-b border-[#275B4E]/30">
           <h1 className="text-lg font-semibold text-white">DMK</h1>
         </div>
 
@@ -80,7 +80,7 @@ export default function ChatSidebar({
         <div className="p-3">
           <button
             onClick={onNewChat}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition text-sm"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-[#275B4E] text-white hover:bg-[#1e4a3f] transition text-sm"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -98,7 +98,7 @@ export default function ChatSidebar({
         <div className="flex-1 overflow-y-auto px-2">
           {groups.map((group) => (
             <div key={group.label} className="mb-3">
-              <p className="px-2 py-1 text-xs text-gray-500 font-medium uppercase tracking-wide">
+              <p className="px-2 py-1 text-xs text-gray-400 font-medium uppercase tracking-wide">
                 {group.label}
               </p>
               {group.items.map((convo) => (
@@ -109,8 +109,8 @@ export default function ChatSidebar({
                     w-full text-left px-3 py-2 rounded-lg text-sm truncate transition
                     ${
                       convo.sessionId === activeSessionId
-                        ? "bg-gray-800 text-white"
-                        : "text-gray-400 hover:bg-gray-800/50 hover:text-gray-200"
+                        ? "bg-[#275B4E] text-white"
+                        : "text-gray-200 hover:bg-[#275B4E]/30 hover:text-white"
                     }
                   `}
                 >
