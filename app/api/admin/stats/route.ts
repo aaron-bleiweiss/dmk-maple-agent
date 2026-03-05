@@ -77,30 +77,38 @@ export async function GET(request: NextRequest) {
     const flaggedQuestions: Array<{
       question: string;
       timestamp: string;
+      sessionId: string;
+      messageId: string;
+      resolved: boolean;
     }> = [];
     for (const fm of flaggedMessages) {
       const fmData = fm as Record<string, unknown>;
-      const sessionId = fmData.sessionId as string;
-      const conversationId = fmData.conversationId as string;
+      const fmSessionId = fmData.sessionId as string;
 
-      // Find the preceding user message
-      const userMsg = messages.find((m: Record<string, unknown>) => {
-        return (
-          m.role === "user" &&
-          (m.sessionId === sessionId || m.conversationId === conversationId)
-        );
-      });
+      // Find the last user message before this flagged assistant message in the same session
+      const fmIndex = messages.indexOf(fm);
+      let userMsg: Record<string, unknown> | undefined;
+      for (let i = fmIndex - 1; i >= 0; i--) {
+        const m = messages[i] as Record<string, unknown>;
+        if (m.role === "user" && m.sessionId === fmSessionId) {
+          userMsg = m;
+          break;
+        }
+      }
 
       const ts = fmData.createdAt as
         | { toMillis: () => number }
         | undefined;
       flaggedQuestions.push({
         question: userMsg
-          ? (userMsg as Record<string, unknown>).content as string
+          ? userMsg.content as string
           : "Unknown",
         timestamp: ts && typeof ts.toMillis === "function"
           ? new Date(ts.toMillis()).toISOString()
           : "Unknown",
+        sessionId: fmSessionId || "Unknown",
+        messageId: fmData.id as string,
+        resolved: fmData.resolved === true,
       });
     }
 

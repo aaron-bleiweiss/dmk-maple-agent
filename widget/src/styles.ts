@@ -6,7 +6,7 @@ export function getStyles(accentColor: string): string {
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: ${accentColor};
+      background: #0F3029;
       border: none;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(0,0,0,0.25);
@@ -41,7 +41,7 @@ export function getStyles(accentColor: string): string {
       color: #1a1a1a;
     }
     .dmk-chat-header {
-      background: ${accentColor};
+      background: #0F3029;
       color: #fff;
       padding: 12px 12px 12px 16px;
       display: flex;

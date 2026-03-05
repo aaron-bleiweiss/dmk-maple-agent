@@ -8,7 +8,8 @@ export default function TestPage() {
       <Script
         src="/widget.js"
         data-api=""
-        data-accent-color="#4A90D9"
+        data-accent-color="#275B4E"
+        data-title="DMK Skin Revision"
         data-greeting="Hi! How can we help you today?"
         strategy="afterInteractive"
       />

@@ -64,7 +64,6 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 // SVG icons
-const chatIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z"/><path d="M0 0h24v24H0z" fill="none"/></svg>`;
 const sendIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`;
 const newChatIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
 const expandIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/></svg>`;
@@ -102,7 +101,7 @@ export function createWidget(config: WidgetConfig): void {
   const fab = document.createElement("button");
   fab.className = "dmk-chat-fab";
   fab.setAttribute("style", posStyle);
-  fab.innerHTML = chatIcon;
+  fab.innerHTML = `<span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 1px; color: #fff;">DMK</span>`;
   fab.setAttribute("aria-label", "Open chat");
   shadow.appendChild(fab);
 

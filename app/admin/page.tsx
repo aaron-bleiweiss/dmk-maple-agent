@@ -39,20 +39,20 @@ export default function AdminPage() {
 
   if (checking) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-500">Loading...</p>
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <p className="text-gray-400">Loading...</p>
       </div>
     );
   }
 
   if (!authenticated) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
         <form
           onSubmit={handleLogin}
-          className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm"
+          className="bg-gray-800 border border-gray-700 p-8 rounded-xl shadow-lg w-full max-w-sm"
         >
-          <h1 className="text-xl font-bold mb-6 text-center text-gray-900">
+          <h1 className="text-xl font-bold mb-6 text-center text-gray-100">
             Admin Dashboard
           </h1>
           <input
@@ -60,15 +60,15 @@ export default function AdminPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter password"
-            className="w-full px-4 py-2 border rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg mb-4 text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E]"
             autoFocus
           />
           {error && (
-            <p className="text-red-500 text-sm mb-4 text-center">{error}</p>
+            <p className="text-red-400 text-sm mb-4 text-center">{error}</p>
           )}
           <button
             type="submit"
-            className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition"
+            className="w-full bg-[#275B4E] text-white py-2 rounded-lg hover:bg-[#1e4a3f] transition"
           >
             Sign In
           </button>
@@ -78,9 +78,9 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-950">
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">
+        <h1 className="text-2xl font-bold text-gray-100 mb-6">
           DMK Chat Analytics
         </h1>
         <AdminDashboard />
