@@ -5,17 +5,47 @@ export interface SSECallbacks {
   onError: (data: { message: string }) => void;
 }
 
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit
+): Promise<Response> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      clearTimeout(timeout);
+      if (res.ok || attempt === 1) return res;
+      // First attempt failed with non-OK status — retry after 1s
+      await new Promise((r) => setTimeout(r, 1500));
+    } catch (err) {
+      clearTimeout(timeout);
+      if (attempt === 1) throw err;
+      // First attempt threw (network error or timeout) — retry after 1s
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  // Unreachable, but satisfies TypeScript
+  throw new Error("Request failed");
+}
+
 export async function sendMessage(
   apiBase: string,
   message: string,
   sessionId: string | null,
   callbacks: SSECallbacks
 ): Promise<void> {
-  const response = await fetch(`${apiBase}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, sessionId }),
-  });
+  let response: Response;
+  try {
+    response = await fetchWithRetry(`${apiBase}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, sessionId }),
+    });
+  } catch {
+    callbacks.onError({ message: "Something went wrong. Please try again." });
+    return;
+  }
 
   if (response.status === 503) {
     callbacks.onError({ message: "Chat is temporarily unavailable" });
@@ -79,13 +109,16 @@ export async function loadHistory(
   apiBase: string,
   sessionId: string
 ): Promise<{ session: unknown; messages: Array<{ role: string; content: string }> }> {
-  const response = await fetch(
-    `${apiBase}/api/chat/history?sessionId=${encodeURIComponent(sessionId)}`
-  );
-  if (!response.ok) {
+  try {
+    const response = await fetchWithRetry(
+      `${apiBase}/api/chat/history?sessionId=${encodeURIComponent(sessionId)}`,
+      {}
+    );
+    if (!response.ok) return { session: null, messages: [] };
+    return response.json();
+  } catch {
     return { session: null, messages: [] };
   }
-  return response.json();
 }
 
 export async function loadSessions(
@@ -100,10 +133,15 @@ export async function loadSessions(
   }>
 > {
   if (sessionIds.length === 0) return [];
-  const response = await fetch(
-    `${apiBase}/api/chat/sessions?sessionIds=${encodeURIComponent(sessionIds.join(","))}`
-  );
-  if (!response.ok) return [];
-  const data = await response.json();
-  return data.sessions || [];
+  try {
+    const response = await fetchWithRetry(
+      `${apiBase}/api/chat/sessions?sessionIds=${encodeURIComponent(sessionIds.join(","))}`,
+      {}
+    );
+    if (!response.ok) return [];
+    const data = await response.json();
+    return data.sessions || [];
+  } catch {
+    return [];
+  }
 }
