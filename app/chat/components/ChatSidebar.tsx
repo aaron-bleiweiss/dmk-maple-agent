@@ -73,7 +73,7 @@ export default function ChatSidebar({
       >
         {/* Company logo */}
         <div className="p-4 border-b border-[#275B4E]/30">
-          <img src="/logo-white.svg" alt="DMK" style={{ width: '80px' }} />
+          <img src="/logo-white.svg" alt="DMK" className="w-full" />
           <a
             href="https://dannemking.com"
             target="_blank"
