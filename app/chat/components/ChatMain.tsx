@@ -17,11 +17,20 @@ function stripMarkdown(text: string): string {
   return text
     .replace(/^#{1,3}\s+/gm, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/^\s*[-*]\s+/gm, "")
-    .replace(/^\s*\d+\.\s+/gm, "");
+    .replace(/\u2014/g, ",");
 }
 
 const URL_REGEX = /https?:\/\/[^\s<>"')\]]+/g;
+
+function textWithBreaks(str: string, keyPrefix: string): React.ReactNode[] {
+  const result: React.ReactNode[] = [];
+  const lines = str.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) result.push(<br key={`${keyPrefix}-br-${i}`} />);
+    if (lines[i]) result.push(lines[i]);
+  }
+  return result;
+}
 
 function linkify(text: string): React.ReactNode[] {
   const cleaned = stripMarkdown(text);
@@ -30,7 +39,7 @@ function linkify(text: string): React.ReactNode[] {
   let match: RegExpExecArray | null;
   while ((match = URL_REGEX.exec(cleaned)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(cleaned.slice(lastIndex, match.index));
+      parts.push(...textWithBreaks(cleaned.slice(lastIndex, match.index), `t${match.index}`));
     }
     const url = match[0];
     parts.push(
@@ -47,7 +56,7 @@ function linkify(text: string): React.ReactNode[] {
     lastIndex = match.index + url.length;
   }
   if (lastIndex < cleaned.length) {
-    parts.push(cleaned.slice(lastIndex));
+    parts.push(...textWithBreaks(cleaned.slice(lastIndex), "end"));
   }
   return parts;
 }
@@ -309,7 +318,7 @@ export default function ChatMain({
                   {msg.content}
                 </div>
               ) : (
-                <div className="max-w-[80%] whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a1a]">
+                <div className="max-w-[80%] text-sm leading-relaxed text-[#1a1a1a]">
                   {linkify(msg.content)}
                 </div>
               )}
@@ -319,7 +328,7 @@ export default function ChatMain({
           {/* Streaming response */}
           {isStreaming && streamingText && (
             <div className="flex justify-start">
-              <div className="max-w-[80%] whitespace-pre-wrap text-sm leading-relaxed text-[#1a1a1a]">
+              <div className="max-w-[80%] text-sm leading-relaxed text-[#1a1a1a]">
                 {linkify(streamingText)}
               </div>
             </div>
