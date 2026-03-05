@@ -238,10 +238,10 @@ export default function ChatMain({
   return (
     <main className="flex-1 flex flex-col min-w-0">
       {/* Mobile top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 md:hidden">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 md:hidden">
         <button
           onClick={onToggleSidebar}
-          className="text-gray-400 hover:text-white"
+          className="text-gray-500 hover:text-[#1a1a1a]"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -258,7 +258,7 @@ export default function ChatMain({
             />
           </svg>
         </button>
-        <span className="text-sm font-medium text-gray-300">DMK Chat</span>
+        <span className="text-sm font-medium text-[#1a1a1a]">DMK Chat</span>
       </div>
 
       {/* Messages area */}
@@ -270,10 +270,10 @@ export default function ChatMain({
         <div className="max-w-3xl mx-auto space-y-4">
           {isWelcomeState && (
             <div className="flex flex-col items-center justify-center py-20">
-              <h2 className="text-2xl font-semibold text-white mb-2">
+              <h2 className="text-2xl font-semibold text-[#1a1a1a] mb-2">
                 Hi! How can we help you today?
               </h2>
-              <p className="text-gray-400 mb-8">
+              <p className="text-gray-500 mb-8">
                 Ask us anything about DMK.
               </p>
               <div className="flex flex-wrap gap-3 justify-center">
@@ -281,7 +281,7 @@ export default function ChatMain({
                   <button
                     key={i}
                     onClick={() => handleSend(q)}
-                    className="px-4 py-2 rounded-full border border-gray-700 text-gray-300 text-sm hover:bg-gray-800 transition"
+                    className="px-4 py-2 rounded-full border border-gray-300 text-gray-600 text-sm hover:bg-gray-100 transition"
                   >
                     {q}
                   </button>
@@ -301,7 +301,7 @@ export default function ChatMain({
                   ${
                     msg.role === "user"
                       ? "bg-[#275B4E] text-white rounded-br-sm"
-                      : "bg-gray-800 text-gray-100 rounded-bl-sm"
+                      : "bg-[#f0f0f0] text-[#1a1a1a] rounded-bl-sm"
                   }
                 `}
               >
@@ -313,7 +313,7 @@ export default function ChatMain({
           {/* Streaming response */}
           {isStreaming && streamingText && (
             <div className="flex justify-start">
-              <div className="max-w-[80%] rounded-2xl rounded-bl-sm px-4 py-3 bg-gray-800 text-gray-100 whitespace-pre-wrap text-sm leading-relaxed">
+              <div className="max-w-[80%] rounded-2xl rounded-bl-sm px-4 py-3 bg-[#f0f0f0] text-[#1a1a1a] whitespace-pre-wrap text-sm leading-relaxed">
                 {linkify(streamingText)}
               </div>
             </div>
@@ -322,10 +322,10 @@ export default function ChatMain({
           {/* Typing indicator */}
           {isStreaming && !streamingText && (
             <div className="flex justify-start">
-              <div className="bg-gray-800 rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1 items-center">
-                <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "200ms" }} />
-                <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: "400ms" }} />
+              <div className="bg-[#f0f0f0] rounded-2xl rounded-bl-sm px-4 py-3 flex gap-1 items-center">
+                <div className="w-2 h-2 bg-[#999] rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                <div className="w-2 h-2 bg-[#999] rounded-full animate-bounce" style={{ animationDelay: "200ms" }} />
+                <div className="w-2 h-2 bg-[#999] rounded-full animate-bounce" style={{ animationDelay: "400ms" }} />
               </div>
             </div>
           )}
@@ -337,11 +337,11 @@ export default function ChatMain({
         <div className="flex justify-center -mt-12 relative z-10">
           <button
             onClick={() => scrollToBottom(true)}
-            className="bg-gray-800 border border-gray-700 rounded-full p-2 shadow-lg hover:bg-gray-700 transition"
+            className="bg-white border border-gray-300 rounded-full p-2 shadow-lg hover:bg-gray-50 transition"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="w-4 h-4 text-gray-300"
+              className="w-4 h-4 text-gray-500"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -358,7 +358,7 @@ export default function ChatMain({
       )}
 
       {/* Input area */}
-      <div className="border-t border-gray-800 px-4 md:px-8 py-4">
+      <div className="border-t border-gray-200 px-4 md:px-8 py-4">
         <div className="max-w-3xl mx-auto flex items-end gap-3">
           <textarea
             ref={textareaRef}
@@ -368,7 +368,7 @@ export default function ChatMain({
             placeholder="Type a message..."
             disabled={isSending}
             rows={1}
-            className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 resize-none outline-none focus:border-[#275B4E] transition disabled:opacity-50 max-h-[76px] overflow-y-auto"
+            className="flex-1 bg-white border border-[#ddd] rounded-xl px-4 py-3 text-sm text-[#1a1a1a] placeholder-gray-400 resize-none outline-none focus:border-[#275B4E] transition disabled:opacity-50 max-h-[76px] overflow-y-auto"
           />
           <button
             onClick={() => handleSend()}
