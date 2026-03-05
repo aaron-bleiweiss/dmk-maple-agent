@@ -46,6 +46,16 @@ interface Stats {
   conversationDepth: Array<{ range: string; count: number }>;
   chatEnabled: boolean;
   chatToggledAt: string | null;
+  errorLogs: Array<{
+    id: string;
+    error: string;
+    stack: string;
+    endpoint: string;
+    sessionId: string | null;
+    createdAt: string | null;
+  }>;
+  recentErrorCount: number;
+  errorAlert: boolean;
 }
 
 const ACCENT = "#275B4E";
@@ -116,6 +126,9 @@ export default function AdminDashboard() {
   const [chatToggledAt, setChatToggledAt] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [showDisableModal, setShowDisableModal] = useState(false);
+  const [expandedError, setExpandedError] = useState<string | null>(null);
+  const [showClearErrorsModal, setShowClearErrorsModal] = useState(false);
+  const [clearingErrors, setClearingErrors] = useState(false);
 
   async function handleResolve(messageId: string) {
     setResolving(messageId);
@@ -154,6 +167,26 @@ export default function AdminDashboard() {
     } finally {
       setToggling(false);
       setShowDisableModal(false);
+    }
+  }
+
+  async function handleClearErrors() {
+    setClearingErrors(true);
+    try {
+      const res = await fetch("/api/admin/clear-errors", { method: "POST" });
+      if (res.ok && stats) {
+        setStats({
+          ...stats,
+          errorLogs: [],
+          recentErrorCount: 0,
+          errorAlert: false,
+        });
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setClearingErrors(false);
+      setShowClearErrorsModal(false);
     }
   }
 
@@ -215,9 +248,14 @@ export default function AdminDashboard() {
       {/* Chat Kill Switch */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div
-            className={`w-3 h-3 rounded-full ${chatEnabled ? "bg-green-500" : "bg-red-500"}`}
-          />
+          <div className="relative">
+            <div
+              className={`w-3 h-3 rounded-full ${chatEnabled ? "bg-green-500" : "bg-red-500"}`}
+            />
+            {stats.recentErrorCount > 0 && (
+              <div className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+            )}
+          </div>
           <div>
             <span className={`font-semibold ${chatEnabled ? "text-green-400" : "text-red-400"}`}>
               {chatEnabled ? "Chat Active" : "Chat Disabled"}
@@ -508,6 +546,126 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
+
+      {/* Error Logs */}
+      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <h3 className="text-lg font-semibold text-gray-100">
+              Error Logs
+            </h3>
+            {stats.recentErrorCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 text-xs font-medium">
+                {stats.recentErrorCount} in 24h
+              </span>
+            )}
+            {stats.errorAlert && (
+              <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-medium animate-pulse">
+                Alert: 5+ errors/hour
+              </span>
+            )}
+          </div>
+          {stats.errorLogs.length > 0 && (
+            <button
+              onClick={() => setShowClearErrorsModal(true)}
+              className="text-sm px-3 py-1.5 rounded-lg font-medium border border-red-500 text-red-400 hover:bg-red-500/10 transition"
+            >
+              Clear All
+            </button>
+          )}
+        </div>
+        {stats.errorLogs.length === 0 ? (
+          <p className="text-gray-500">No errors logged.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-700">
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">
+                    Time
+                  </th>
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">
+                    Endpoint
+                  </th>
+                  <th className="text-left py-2 text-gray-400 font-medium">
+                    Error Message
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.errorLogs.map((log) => (
+                  <tr key={log.id} className="border-b border-gray-700/50 last:border-0">
+                    <td colSpan={3} className="p-0">
+                      <button
+                        onClick={() =>
+                          setExpandedError(expandedError === log.id ? null : log.id)
+                        }
+                        className="w-full text-left py-2.5 flex items-start gap-0 hover:bg-gray-700/30 transition px-1 rounded"
+                      >
+                        <span className="pr-4 text-gray-400 whitespace-nowrap min-w-[140px]">
+                          {log.createdAt
+                            ? new Date(log.createdAt).toLocaleString()
+                            : "Unknown"}
+                        </span>
+                        <span className="pr-4 text-gray-300 font-mono text-xs whitespace-nowrap min-w-[180px]">
+                          {log.endpoint || "—"}
+                        </span>
+                        <span className="text-red-400 truncate flex-1">
+                          {log.error}
+                        </span>
+                      </button>
+                      {expandedError === log.id && (
+                        <div className="px-4 pb-3 space-y-2">
+                          {log.sessionId && (
+                            <div>
+                              <span className="text-gray-500 text-xs">Session ID: </span>
+                              <span className="text-gray-400 font-mono text-xs">
+                                {log.sessionId}
+                              </span>
+                            </div>
+                          )}
+                          {log.stack && (
+                            <pre className="text-xs text-gray-500 bg-gray-900 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">
+                              {log.stack}
+                            </pre>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Clear Errors Confirmation Modal */}
+      {showClearErrorsModal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+          <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 max-w-md mx-4">
+            <h3 className="text-lg font-semibold text-gray-100 mb-3">Clear All Error Logs?</h3>
+            <p className="text-gray-400 text-sm mb-6">
+              This will permanently delete all {stats.errorLogs.length} error log entries. This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowClearErrorsModal(false)}
+                className="px-4 py-2 rounded-lg text-gray-300 text-sm hover:bg-gray-700 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleClearErrors}
+                disabled={clearingErrors}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition disabled:opacity-50"
+              >
+                {clearingErrors ? "Clearing..." : "Clear All"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top Question Themes */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">

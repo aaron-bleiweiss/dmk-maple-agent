@@ -202,6 +202,38 @@ export async function GET(request: NextRequest) {
       { range: "6+ msgs", count: depth6plus },
     ];
 
+    // Error logs (most recent 50)
+    const errorLogsSnap = await db
+      .collection("error_logs")
+      .orderBy("createdAt", "desc")
+      .limit(50)
+      .get();
+    const errorLogs = errorLogsSnap.docs.map((d) => {
+      const data = d.data();
+      const ts = data.createdAt as { toMillis: () => number } | undefined;
+      return {
+        id: d.id,
+        error: data.error || "",
+        stack: data.stack || "",
+        endpoint: data.endpoint || "",
+        sessionId: data.sessionId || null,
+        createdAt: ts && typeof ts.toMillis === "function"
+          ? new Date(ts.toMillis()).toISOString()
+          : null,
+      };
+    });
+
+    const twentyFourHoursAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const recentErrorCount = errorLogs.filter((e) =>
+      e.createdAt && new Date(e.createdAt).getTime() > twentyFourHoursAgo
+    ).length;
+
+    const oneHourAgo = Date.now() - 60 * 60 * 1000;
+    const errorsLastHour = errorLogs.filter((e) =>
+      e.createdAt && new Date(e.createdAt).getTime() > oneHourAgo
+    ).length;
+    const errorAlert = errorsLastHour >= 5;
+
     // Chat config status
     const configDoc = await db.collection("config").doc("chat").get();
     const chatEnabled = configDoc.exists ? configDoc.data()?.enabled !== false : true;
@@ -235,6 +267,9 @@ export async function GET(request: NextRequest) {
       conversationDepth,
       chatEnabled,
       chatToggledAt,
+      errorLogs,
+      recentErrorCount,
+      errorAlert,
     });
   } catch (err) {
     console.error("Admin stats error:", err);

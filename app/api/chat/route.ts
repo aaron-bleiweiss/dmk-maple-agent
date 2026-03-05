@@ -18,6 +18,7 @@ export async function OPTIONS(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const startTime = Date.now();
   const corsHeaders = getCorsHeaders(request);
   if (!corsHeaders["Access-Control-Allow-Origin"]) {
     return Response.json({ error: "Origin not allowed" }, { status: 403 });
@@ -49,6 +50,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     await logError(err, "POST /api/chat - rate limit check");
   }
+  console.log("[Chat API] Rate limit check:", Date.now() - startTime, "ms");
 
   // Parse request body
   let body: ChatRequestBody;
@@ -107,6 +109,7 @@ export async function POST(request: NextRequest) {
       });
       conversationId = sessionDoc.id;
     }
+    console.log("[Chat API] Session resolved:", Date.now() - startTime, "ms");
 
     // Save user message
     await db.collection("chat_messages").add({
@@ -117,8 +120,7 @@ export async function POST(request: NextRequest) {
       flagged: false,
       createdAt: FieldValue.serverTimestamp(),
     });
-
-    const startTime = Date.now();
+    console.log("[Chat API] Message saved:", Date.now() - startTime, "ms");
 
     // Build tools array
     const tools: Array<{ type: "file_search"; vector_store_ids: string[] }> = [];
@@ -152,6 +154,7 @@ export async function POST(request: NextRequest) {
       return openai.responses.create(params as Parameters<typeof openai.responses.create>[0]) as unknown as StreamType;
     };
 
+    console.log("[Chat API] OpenAI request starting:", Date.now() - startTime, "ms");
     let stream: StreamType;
     try {
       stream = await callOpenAI(previousResponseId);
@@ -171,6 +174,7 @@ export async function POST(request: NextRequest) {
     let responseId = "";
     let inputTokens = 0;
     let outputTokens = 0;
+    let firstChunkLogged = false;
 
     const readableStream = new ReadableStream({
       async start(controller) {
@@ -184,6 +188,10 @@ export async function POST(request: NextRequest) {
 
           for await (const event of stream) {
             if (event.type === "response.output_text.delta") {
+              if (!firstChunkLogged) {
+                console.log("[Chat API] First chunk received:", Date.now() - startTime, "ms");
+                firstChunkLogged = true;
+              }
               const delta = event.delta || "";
               fullText += delta;
               controller.enqueue(
@@ -206,6 +214,8 @@ export async function POST(request: NextRequest) {
 
           // Post-stream processing
           const responseTimeMs = Date.now() - startTime;
+          const totalTokens = inputTokens + outputTokens;
+          console.log("[Chat API] Stream completed:", responseTimeMs, "ms | Tokens: in=" + inputTokens + " out=" + outputTokens + " total=" + totalTokens);
           const flagged = fullText.includes("[NO_ANSWER]");
           const cleanedText = fullText.replace("[NO_ANSWER]", "").trim();
 

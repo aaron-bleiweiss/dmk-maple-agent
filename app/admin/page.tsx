@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from "react";
 import AdminDashboard from "./components/AdminDashboard";
+import KnowledgeBaseEditor from "./components/KnowledgeBaseEditor";
 
 export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(true);
+  const [activeTab, setActiveTab] = useState<"dashboard" | "knowledge-base">("dashboard");
 
   // Check if already authenticated (cookie exists)
   useEffect(() => {
@@ -77,13 +79,33 @@ export default function AdminPage() {
     );
   }
 
+  const tabs = [
+    { key: "dashboard" as const, label: "Dashboard" },
+    { key: "knowledge-base" as const, label: "Knowledge Base" },
+  ];
+
   return (
     <div className="min-h-screen bg-gray-950">
       <div className="max-w-7xl mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold text-gray-100 mb-6">
-          DMK Chat Analytics
+          DMK Chat Admin
         </h1>
-        <AdminDashboard />
+        <div className="flex gap-1 mb-6 bg-gray-900 rounded-lg p-1 w-fit">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition ${
+                activeTab === tab.key
+                  ? "bg-gray-800 text-gray-100"
+                  : "text-gray-400 hover:text-gray-200"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {activeTab === "dashboard" ? <AdminDashboard /> : <KnowledgeBaseEditor />}
       </div>
     </div>
   );
