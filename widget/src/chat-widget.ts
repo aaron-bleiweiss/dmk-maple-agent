@@ -253,10 +253,10 @@ export function createWidget(config: WidgetConfig): void {
     // Convert newlines to <br>, with hanging indent for list lines
     return linked.split("\n").map((line) => {
       if (/^(\d+\.\s|- )/.test(line)) {
-        return `<span style="display:inline-block;padding-left:16px;text-indent:-16px">${line}</span>`;
+        return `<span style="display:inline-block;padding-left:12px;text-indent:-12px">${line}</span>`;
       }
       if (/^\s{2,}/.test(line)) {
-        return `<span style="display:inline-block;padding-left:16px">${line.trimStart()}</span>`;
+        return `<span style="display:inline-block;padding-left:12px">${line.trimStart()}</span>`;
       }
       return line;
     }).join("<br>");
