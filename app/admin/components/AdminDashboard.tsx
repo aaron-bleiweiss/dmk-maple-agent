@@ -44,6 +44,8 @@ interface Stats {
   geography: Array<{ location: string; count: number }>;
   messagesByHour: Array<{ hour: string; count: number }>;
   conversationDepth: Array<{ range: string; count: number }>;
+  chatEnabled: boolean;
+  chatToggledAt: string | null;
 }
 
 const ACCENT = "#275B4E";
@@ -110,6 +112,10 @@ export default function AdminDashboard() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [showResolved, setShowResolved] = useState(false);
   const [resolving, setResolving] = useState<string | null>(null);
+  const [chatEnabled, setChatEnabled] = useState(true);
+  const [chatToggledAt, setChatToggledAt] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
+  const [showDisableModal, setShowDisableModal] = useState(false);
 
   async function handleResolve(messageId: string) {
     setResolving(messageId);
@@ -134,6 +140,23 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleToggleChat() {
+    setToggling(true);
+    try {
+      const res = await fetch("/api/admin/toggle-chat", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setChatEnabled(data.enabled);
+        setChatToggledAt(data.toggledAt);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setToggling(false);
+      setShowDisableModal(false);
+    }
+  }
+
   useEffect(() => {
     fetch("/api/admin/stats")
       .then((res) => {
@@ -141,7 +164,11 @@ export default function AdminDashboard() {
         if (!res.ok) throw new Error("Failed to load");
         return res.json();
       })
-      .then(setStats)
+      .then((data) => {
+        setStats(data);
+        setChatEnabled(data.chatEnabled);
+        setChatToggledAt(data.chatToggledAt);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -185,6 +212,69 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Chat Kill Switch */}
+      <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-3 h-3 rounded-full ${chatEnabled ? "bg-green-500" : "bg-red-500"}`}
+          />
+          <div>
+            <span className={`font-semibold ${chatEnabled ? "text-green-400" : "text-red-400"}`}>
+              {chatEnabled ? "Chat Active" : "Chat Disabled"}
+            </span>
+            {chatToggledAt && (
+              <p className="text-xs text-gray-500 mt-0.5">
+                Last toggled: {new Date(chatToggledAt).toLocaleString()}
+              </p>
+            )}
+          </div>
+        </div>
+        {chatEnabled ? (
+          <button
+            onClick={() => setShowDisableModal(true)}
+            disabled={toggling}
+            className="px-4 py-2 rounded-lg border border-red-500 text-red-400 text-sm font-medium hover:bg-red-500/10 transition disabled:opacity-50"
+          >
+            {toggling ? "Toggling..." : "Disable Chat"}
+          </button>
+        ) : (
+          <button
+            onClick={handleToggleChat}
+            disabled={toggling}
+            className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 transition disabled:opacity-50"
+          >
+            {toggling ? "Toggling..." : "Enable Chat"}
+          </button>
+        )}
+      </div>
+
+      {/* Disable Confirmation Modal */}
+      {showDisableModal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+          <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 max-w-md mx-4">
+            <h3 className="text-lg font-semibold text-gray-100 mb-3">Disable Chat?</h3>
+            <p className="text-gray-400 text-sm mb-6">
+              This will hide the chat widget from dannemking.com. All visitors will no longer see the chatbot. Are you sure you want to disable it?
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowDisableModal(false)}
+                className="px-4 py-2 rounded-lg text-gray-300 text-sm hover:bg-gray-700 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleToggleChat}
+                disabled={toggling}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition disabled:opacity-50"
+              >
+                {toggling ? "Disabling..." : "Confirm Disable"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <StatCard title="Total Conversations" value={stats.totalSessions} />

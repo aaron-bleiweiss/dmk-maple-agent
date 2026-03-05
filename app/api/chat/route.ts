@@ -5,6 +5,7 @@ import { getOpenAIClient, SYSTEM_INSTRUCTIONS, MODEL, VECTOR_STORE_ID } from "@/
 import { logError } from "@/lib/error-logger";
 import { getCorsHeaders, handleCorsOptions } from "@/lib/cors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { isChatEnabled } from "@/lib/chat-config";
 import { ChatRequestBody } from "@/lib/chat/types";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
@@ -22,8 +23,8 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Origin not allowed" }, { status: 403 });
   }
 
-  // Kill switch
-  if (process.env.CHAT_ENABLED !== "true") {
+  // Kill switch — checks env var + Firestore config/chat doc
+  if (!(await isChatEnabled())) {
     return Response.json(
       { error: "Chat is temporarily unavailable" },
       { status: 503, headers: corsHeaders }

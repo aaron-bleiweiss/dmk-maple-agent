@@ -202,6 +202,14 @@ export async function GET(request: NextRequest) {
       { range: "6+ msgs", count: depth6plus },
     ];
 
+    // Chat config status
+    const configDoc = await db.collection("config").doc("chat").get();
+    const chatEnabled = configDoc.exists ? configDoc.data()?.enabled !== false : true;
+    const toggledAtRaw = configDoc.exists ? configDoc.data()?.toggledAt : null;
+    const chatToggledAt = toggledAtRaw && typeof toggledAtRaw.toMillis === "function"
+      ? new Date(toggledAtRaw.toMillis()).toISOString()
+      : null;
+
     return Response.json({
       totalSessions,
       totalMessages,
@@ -225,6 +233,8 @@ export async function GET(request: NextRequest) {
       geography,
       messagesByHour,
       conversationDepth,
+      chatEnabled,
+      chatToggledAt,
     });
   } catch (err) {
     console.error("Admin stats error:", err);
