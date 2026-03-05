@@ -28,10 +28,16 @@ function textWithBreaks(str: string, keyPrefix: string): React.ReactNode[] {
   for (let i = 0; i < lines.length; i++) {
     if (i > 0) result.push(<br key={`${keyPrefix}-br-${i}`} />);
     if (lines[i]) {
-      if (/^- /.test(lines[i])) {
+      if (/^(\d+\.\s|- )/.test(lines[i])) {
         result.push(
           <span key={`${keyPrefix}-li-${i}`} style={{ display: "inline-block", paddingLeft: 16, textIndent: -16 }}>
             {lines[i]}
+          </span>
+        );
+      } else if (/^\s{2,}/.test(lines[i])) {
+        result.push(
+          <span key={`${keyPrefix}-ind-${i}`} style={{ display: "inline-block", paddingLeft: 16 }}>
+            {lines[i].trimStart()}
           </span>
         );
       } else {

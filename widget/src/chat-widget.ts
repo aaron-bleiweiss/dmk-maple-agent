@@ -250,10 +250,13 @@ export function createWidget(config: WidgetConfig): void {
       /https?:\/\/[^\s<>&"')\]]+[^\s<>&"')\].,!?]/g,
       (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
-    // Convert newlines to <br>, with hanging indent for bullet lines
+    // Convert newlines to <br>, with hanging indent for list lines
     return linked.split("\n").map((line) => {
-      if (/^- /.test(line)) {
+      if (/^(\d+\.\s|- )/.test(line)) {
         return `<span style="display:inline-block;padding-left:16px;text-indent:-16px">${line}</span>`;
+      }
+      if (/^\s{2,}/.test(line)) {
+        return `<span style="display:inline-block;padding-left:16px">${line.trimStart()}</span>`;
       }
       return line;
     }).join("<br>");
