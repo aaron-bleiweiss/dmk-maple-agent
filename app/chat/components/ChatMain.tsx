@@ -408,7 +408,7 @@ export default function ChatMain({
           {!chatDisabled && isWelcomeState && (
             <div className="flex flex-col items-center justify-center py-20">
               {afterHoursMessage ? (
-                <div className="max-w-md mx-auto text-center mb-8 px-5 py-4 bg-gray-50 border border-gray-200 rounded-xl">
+                <div className="max-w-md mx-auto text-center mb-8 px-5 py-4 bg-[#f0f7f5] border border-[#275B4E]/20 rounded-xl">
                   <p className="text-sm text-gray-500 mb-1">{afterHoursMessage}</p>
                   <p className="text-sm text-gray-400">You can still chat with our AI assistant below.</p>
                 </div>
@@ -435,9 +435,9 @@ export default function ChatMain({
               </div>
               <button
                 onClick={() => setShowHandoff(true)}
-                className="mt-6 text-xs text-gray-400 hover:text-gray-600 transition"
+                className="mt-6 text-sm text-gray-500 hover:text-gray-700 transition"
               >
-                Need to talk to a person? <span className="underline">Click here</span>
+                Need to talk to a person? <span className="text-[#275B4E] underline">Click here</span>
               </button>
             </div>
           )}
