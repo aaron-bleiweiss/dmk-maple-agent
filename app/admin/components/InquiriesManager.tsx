@@ -219,11 +219,11 @@ export default function InquiriesManager({ idToken }: { idToken: string }) {
       </div>
 
       {/* Table */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
+      <div className={`bg-gray-800 border border-gray-700 rounded-xl ${editingTagsId ? "" : "overflow-hidden"}`}>
         {inquiries.length === 0 ? (
           <p className="text-gray-500 text-center py-12">No inquiries found.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className={editingTagsId ? "" : "overflow-x-auto"}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-700">
@@ -265,7 +265,7 @@ export default function InquiriesManager({ idToken }: { idToken: string }) {
                       {editingTagsId === inquiry.id && (
                         <div
                           ref={tagDropdownRef}
-                          className="absolute z-20 top-full left-4 mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl p-2 w-52"
+                          className="absolute z-50 top-full left-4 mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl p-2 w-52"
                         >
                           {ALL_TAGS.map((tag) => (
                             <label
