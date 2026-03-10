@@ -335,23 +335,37 @@ export function createWidget(config: WidgetConfig): void {
 
       if (numberedMatch) {
         const items: string[] = [];
-        while (i < lines.length) {
+        let endList = false;
+        while (i < lines.length && !endList) {
           const nm = lines[i].match(/^(\d+)\.\s+(.*)/);
           if (!nm && items.length > 0 && lines[i].trim() === "") {
-            i++;
-            continue;
+            // Blank line — peek ahead to see if list continues
+            let next = i + 1;
+            while (next < lines.length && lines[next].trim() === "") next++;
+            if (next < lines.length && lines[next].match(/^\d+\.\s/)) {
+              i++;
+              continue;
+            }
+            // Next non-blank line is not a list item — end the list
+            break;
           }
           if (nm) {
             let body = nm[2];
             i++;
-            while (i < lines.length
-                   && !lines[i].match(/^\d+\.\s/)
-                   && !(lines[i].trim() === ""
-                        && i + 1 < lines.length
-                        && lines[i + 1].match(/^\d+\.\s/))) {
-              if (lines[i].trim() !== "") {
-                body += "<br>" + lines[i].trim();
+            while (i < lines.length && !lines[i].match(/^\d+\.\s/)) {
+              if (lines[i].trim() === "") {
+                // Blank line inside continuation — peek ahead
+                let next = i + 1;
+                while (next < lines.length && lines[next].trim() === "") next++;
+                if (next >= lines.length || !lines[next].match(/^\d+\.\s/)) {
+                  // Not followed by another numbered item — end list
+                  endList = true;
+                  break;
+                }
+                // Followed by another numbered item — stop this item's body
+                break;
               }
+              body += "<br>" + lines[i].trim();
               i++;
             }
             items.push("<li>" + body + "</li>");
@@ -362,23 +376,32 @@ export function createWidget(config: WidgetConfig): void {
         result.push("<ol>" + items.join("") + "</ol>");
       } else if (bulletMatch) {
         const items: string[] = [];
-        while (i < lines.length) {
+        let endList = false;
+        while (i < lines.length && !endList) {
           const bm = lines[i].match(/^-\s+(.*)/);
           if (!bm && items.length > 0 && lines[i].trim() === "") {
-            i++;
-            continue;
+            let next = i + 1;
+            while (next < lines.length && lines[next].trim() === "") next++;
+            if (next < lines.length && lines[next].match(/^-\s/)) {
+              i++;
+              continue;
+            }
+            break;
           }
           if (bm) {
             let body = bm[1];
             i++;
-            while (i < lines.length
-                   && !lines[i].match(/^-\s/)
-                   && !(lines[i].trim() === ""
-                        && i + 1 < lines.length
-                        && lines[i + 1].match(/^-\s/))) {
-              if (lines[i].trim() !== "") {
-                body += "<br>" + lines[i].trim();
+            while (i < lines.length && !lines[i].match(/^-\s/)) {
+              if (lines[i].trim() === "") {
+                let next = i + 1;
+                while (next < lines.length && lines[next].trim() === "") next++;
+                if (next >= lines.length || !lines[next].match(/^-\s/)) {
+                  endList = true;
+                  break;
+                }
+                break;
               }
+              body += "<br>" + lines[i].trim();
               i++;
             }
             items.push("<li>" + body + "</li>");
