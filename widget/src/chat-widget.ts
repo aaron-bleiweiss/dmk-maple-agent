@@ -327,14 +327,16 @@ export function createWidget(config: WidgetConfig): void {
       (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
     return linked.split("\n").map((line) => {
-      if (/^\d+\.\s/.test(line)) {
-        return `<span style="display:inline-block;padding-left:20px;text-indent:-20px">${line}</span>`;
+      const numberedMatch = line.match(/^(\d+\.\s)(.*)/);
+      if (numberedMatch) {
+        return `<div style="display:flex;gap:4px"><span style="flex-shrink:0">${numberedMatch[1]}</span><span>${numberedMatch[2]}</span></div>`;
       }
-      if (/^- /.test(line)) {
-        return `<span style="display:inline-block;padding-left:14px;text-indent:-14px">${line}</span>`;
+      const bulletMatch = line.match(/^(- )(.*)/);
+      if (bulletMatch) {
+        return `<div style="display:flex;gap:4px"><span style="flex-shrink:0">-</span><span>${bulletMatch[2]}</span></div>`;
       }
       if (/^\s{2,}/.test(line)) {
-        return `<span style="display:inline-block;padding-left:20px">${line.trimStart()}</span>`;
+        return `<div style="padding-left:24px">${line.trimStart()}</div>`;
       }
       return line;
     }).join("<br>");
