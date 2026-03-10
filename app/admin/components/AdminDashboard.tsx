@@ -374,55 +374,56 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
     <div className="space-y-6">
       {/* Chat Kill Switch + Live Visitors */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center justify-between">
-        <div className="flex items-center gap-5">
-          {/* Live visitors indicator */}
-          <div className="flex items-center gap-2 pr-4 border-r border-gray-700">
-            <div className="relative flex items-center justify-center">
-              <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
-              <div className="absolute w-2.5 h-2.5 rounded-full bg-green-500 animate-ping" />
+        {/* Left: live visitors */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex items-center justify-center">
+            <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
+            <div className="absolute w-2.5 h-2.5 rounded-full bg-green-500 animate-ping" />
+          </div>
+          <span className="text-sm text-gray-300">
+            <span className="font-semibold text-gray-100">{activeVisitors}</span> active now
+          </span>
+        </div>
+        {/* Right: status + toggle */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <div
+                className={`w-3 h-3 rounded-full ${chatEnabled ? "bg-green-500" : "bg-red-500"}`}
+              />
+              {stats.recentErrorCount > 0 && (
+                <div className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              )}
             </div>
-            <span className="text-sm text-gray-300">
-              <span className="font-semibold text-gray-100">{activeVisitors}</span> active now
-            </span>
+            <div>
+              <span className={`font-semibold ${chatEnabled ? "text-green-400" : "text-red-400"}`}>
+                {chatEnabled ? "Chat Active" : "Chat Disabled"}
+              </span>
+              {chatToggledAt && (
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Last toggled: {new Date(chatToggledAt).toLocaleString()}
+                </p>
+              )}
+            </div>
           </div>
+          {chatEnabled ? (
+            <button
+              onClick={() => setShowDisableModal(true)}
+              disabled={toggling}
+              className="px-4 py-2 rounded-lg border border-red-500 text-red-400 text-sm font-medium hover:bg-red-500/10 transition disabled:opacity-50"
+            >
+              {toggling ? "Toggling..." : "Disable Chat"}
+            </button>
+          ) : (
+            <button
+              onClick={handleToggleChat}
+              disabled={toggling}
+              className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 transition disabled:opacity-50"
+            >
+              {toggling ? "Toggling..." : "Enable Chat"}
+            </button>
+          )}
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <div
-              className={`w-3 h-3 rounded-full ${chatEnabled ? "bg-green-500" : "bg-red-500"}`}
-            />
-            {stats.recentErrorCount > 0 && (
-              <div className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            )}
-          </div>
-          <div>
-            <span className={`font-semibold ${chatEnabled ? "text-green-400" : "text-red-400"}`}>
-              {chatEnabled ? "Chat Active" : "Chat Disabled"}
-            </span>
-            {chatToggledAt && (
-              <p className="text-xs text-gray-500 mt-0.5">
-                Last toggled: {new Date(chatToggledAt).toLocaleString()}
-              </p>
-            )}
-          </div>
-        </div>
-        {chatEnabled ? (
-          <button
-            onClick={() => setShowDisableModal(true)}
-            disabled={toggling}
-            className="px-4 py-2 rounded-lg border border-red-500 text-red-400 text-sm font-medium hover:bg-red-500/10 transition disabled:opacity-50"
-          >
-            {toggling ? "Toggling..." : "Disable Chat"}
-          </button>
-        ) : (
-          <button
-            onClick={handleToggleChat}
-            disabled={toggling}
-            className="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 transition disabled:opacity-50"
-          >
-            {toggling ? "Toggling..." : "Enable Chat"}
-          </button>
-        )}
       </div>
 
       {/* Disable Confirmation Modal */}

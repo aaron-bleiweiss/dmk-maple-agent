@@ -359,9 +359,9 @@ export function getStyles(accentColor: string): string {
     .dmk-chat-rating {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 8px 0;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 4px 0 0 0;
     }
     .dmk-chat-rating-text {
       font-size: 12px;
