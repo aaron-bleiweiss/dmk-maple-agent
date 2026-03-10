@@ -204,6 +204,7 @@ export function createWidget(config: WidgetConfig): void {
 
   // --- Fetch announcement ---
   async function checkAnnouncement() {
+    if (getCookie("dmk_announcement_dismissed")) return;
     try {
       const res = await fetch(`${apiBase}/api/chat/announcement`);
       if (!res.ok) return;
@@ -218,6 +219,7 @@ export function createWidget(config: WidgetConfig): void {
         announcementBanner.innerHTML = `<span>${escapeHtml(data.text)}</span><button class="dmk-ann-dismiss" style="background:none;border:none;cursor:pointer;opacity:0.6;font-size:14px;padding:0 0 0 8px;color:inherit;">${closeIcon}</button>`;
         announcementBanner.querySelector(".dmk-ann-dismiss")?.addEventListener("click", () => {
           announcementBanner.style.display = "none";
+          document.cookie = "dmk_announcement_dismissed=true;path=/;SameSite=Lax";
         });
       }
     } catch { /* silently fail */ }
@@ -311,6 +313,7 @@ export function createWidget(config: WidgetConfig): void {
       .replace(/^#{1,3}\s+/gm, "")
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/__(.+?)__/g, "$1")
+      .replace(/__/g, "")
       .replace(/\u2014/g, " - ")
       .replace(/^\s*[.,:;!?]\s*$/gm, "");
   }
