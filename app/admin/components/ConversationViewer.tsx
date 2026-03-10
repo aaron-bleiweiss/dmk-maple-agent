@@ -88,6 +88,10 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
   const [faqMessageId, setFaqMessageId] = useState("");
   const [faqSaving, setFaqSaving] = useState(false);
   const [faqSuccess, setFaqSuccess] = useState(false);
+  const [faqPreviewing, setFaqPreviewing] = useState(false);
+  const [faqPreviewQuestion, setFaqPreviewQuestion] = useState("");
+  const [faqPreviewAnswer, setFaqPreviewAnswer] = useState("");
+  const [faqInPreview, setFaqInPreview] = useState(false);
 
   const fetchSessions = useCallback(async () => {
     setLoading(true);
@@ -179,14 +183,39 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
     setFaqAnswer("");
     setFaqMessageId(flaggedMsg.id);
     setFaqSuccess(false);
+    setFaqInPreview(false);
+    setFaqPreviewQuestion("");
+    setFaqPreviewAnswer("");
     setFaqModalOpen(true);
   }
 
-  async function handleFaqSubmit() {
+  async function handleFaqPreview() {
     if (!faqAnswer.trim()) return;
+    setFaqPreviewing(true);
+    try {
+      const res = await fetch("/api/admin/rewrite-faq", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ question: faqQuestion, answer: faqAnswer }),
+      });
+      if (!res.ok) throw new Error("Rewrite failed");
+      const data = await res.json();
+      setFaqPreviewQuestion(data.question);
+      setFaqPreviewAnswer(data.answer);
+      setFaqInPreview(true);
+    } catch {
+      setFaqPreviewQuestion(faqQuestion);
+      setFaqPreviewAnswer(faqAnswer.trim());
+      setFaqInPreview(true);
+    } finally {
+      setFaqPreviewing(false);
+    }
+  }
+
+  async function handleFaqPublish() {
+    if (!faqPreviewAnswer.trim()) return;
     setFaqSaving(true);
     try {
-      // Get current KB content
       const kbRes = await fetch("/api/admin/knowledge-base", {
         headers: { Authorization: `Bearer ${idToken}` },
       });
@@ -194,11 +223,9 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
       const kbData = await kbRes.json();
       const currentContent = kbData.content || "";
 
-      // Append new FAQ
-      const newEntry = `\n\nQ: ${faqQuestion}\nA: ${faqAnswer.trim()}`;
+      const newEntry = `\n\nQ: ${faqPreviewQuestion}\nA: ${faqPreviewAnswer.trim()}`;
       const updatedContent = currentContent + newEntry;
 
-      // Save and publish KB
       const saveRes = await fetch("/api/admin/knowledge-base", {
         method: "POST",
         headers: {
@@ -209,7 +236,6 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
       });
       if (!saveRes.ok) throw new Error("Failed to save KB");
 
-      // Resolve the flagged message
       await fetch("/api/admin/resolve", {
         method: "POST",
         headers: {
@@ -219,7 +245,6 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
         body: JSON.stringify({ messageId: faqMessageId }),
       });
 
-      // Update local state
       setMessages((prev) =>
         prev.map((m) =>
           m.id === faqMessageId ? { ...m, resolved: true } : m
@@ -469,6 +494,44 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
                   The FAQ has been published and the question has been resolved.
                 </p>
               </div>
+            ) : faqInPreview ? (
+              <>
+                <h3 className="text-lg font-semibold text-gray-100 mb-4">Preview FAQ Entry</h3>
+                <div className="mb-4">
+                  <label className="text-sm text-gray-400 mb-1 block">Question</label>
+                  <textarea
+                    value={faqPreviewQuestion}
+                    onChange={(e) => setFaqPreviewQuestion(e.target.value)}
+                    rows={2}
+                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
+                  />
+                </div>
+                <div className="mb-5">
+                  <label className="text-sm text-gray-400 mb-1 block">Answer</label>
+                  <textarea
+                    value={faqPreviewAnswer}
+                    onChange={(e) => setFaqPreviewAnswer(e.target.value)}
+                    rows={5}
+                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => setFaqInPreview(false)}
+                    className="px-4 py-2 rounded-lg text-gray-300 text-sm hover:bg-gray-700 transition"
+                  >
+                    Back
+                  </button>
+                  <button
+                    onClick={handleFaqPublish}
+                    disabled={faqSaving || !faqPreviewAnswer.trim()}
+                    className="px-4 py-2 rounded-lg text-white text-sm font-medium transition disabled:opacity-50"
+                    style={{ background: ACCENT }}
+                  >
+                    {faqSaving ? "Publishing..." : "Publish"}
+                  </button>
+                </div>
+              </>
             ) : (
               <>
                 <h3 className="text-lg font-semibold text-gray-100 mb-4">
@@ -502,12 +565,12 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
                     Cancel
                   </button>
                   <button
-                    onClick={handleFaqSubmit}
-                    disabled={faqSaving || !faqAnswer.trim()}
+                    onClick={handleFaqPreview}
+                    disabled={faqPreviewing || !faqAnswer.trim()}
                     className="px-4 py-2 rounded-lg text-white text-sm font-medium transition disabled:opacity-50"
                     style={{ background: ACCENT }}
                   >
-                    {faqSaving ? "Publishing..." : "Add & Publish"}
+                    {faqPreviewing ? "Rewriting..." : "Preview"}
                   </button>
                 </div>
               </>
