@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { linkify } from "@/lib/format-utils";
 
 const ACCENT = "#275B4E";
+
+function decodeLocation(val: string): string {
+  try {
+    return decodeURIComponent(val);
+  } catch {
+    return val;
+  }
+}
 
 interface ConversationSession {
   id: string;
@@ -229,7 +238,7 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
                   </span>
                   {session.userCity && session.userCity !== "unknown" && (
                     <span className="text-xs text-gray-600">
-                      {session.userCity}
+                      {decodeLocation(session.userCity)}
                     </span>
                   )}
                 </div>
@@ -279,7 +288,7 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
                 )}
                 {selectedSession.userCity && selectedSession.userCity !== "unknown" && (
                   <span>
-                    {selectedSession.userCity}, {selectedSession.userCountry}
+                    {decodeLocation(selectedSession.userCity)}, {decodeLocation(selectedSession.userCountry)}
                   </span>
                 )}
                 <span>{selectedSession.messageCount} messages</span>
@@ -307,7 +316,11 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
                               }`
                         }`}
                       >
-                        <div className="whitespace-pre-wrap">{msg.content}</div>
+                        {msg.role === "user" ? (
+                          <div className="whitespace-pre-wrap">{msg.content}</div>
+                        ) : (
+                          <div>{linkify(msg.content, "text-[#5bb89a] underline hover:text-[#7dd4b3] break-all")}</div>
+                        )}
                       </div>
                     </div>
                     <div
