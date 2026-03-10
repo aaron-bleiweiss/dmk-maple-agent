@@ -178,7 +178,7 @@ export function getStyles(accentColor: string): string {
     }
     .dmk-chat-msg-assistant ol,
     .dmk-chat-msg-assistant ul {
-      margin: 4px 0;
+      margin: 2px 0 2px 0;
       padding-left: 24px;
     }
     .dmk-chat-msg-assistant ol {
