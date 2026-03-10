@@ -10,10 +10,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { leadId, status, notes } = body;
+    const { inquiryId, status, notes } = body;
 
-    if (!leadId) {
-      return Response.json({ error: "leadId is required" }, { status: 400 });
+    if (!inquiryId) {
+      return Response.json({ error: "inquiryId is required" }, { status: 400 });
     }
 
     const db = getDb();
@@ -23,11 +23,11 @@ export async function POST(request: NextRequest) {
     updates.updatedAt = new Date().toISOString();
     updates.updatedBy = admin.email;
 
-    await db.collection("leads").doc(leadId).update(updates);
+    await db.collection("inquiries").doc(inquiryId).update(updates);
 
     return Response.json({ success: true });
   } catch (err) {
-    console.error("Update lead error:", err);
-    return Response.json({ error: "Failed to update lead" }, { status: 500 });
+    console.error("Update inquiry error:", err);
+    return Response.json({ error: "Failed to update inquiry" }, { status: 500 });
   }
 }

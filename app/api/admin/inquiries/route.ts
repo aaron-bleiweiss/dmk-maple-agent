@@ -10,12 +10,17 @@ export async function GET(request: NextRequest) {
 
   try {
     const db = getDb();
-    const snap = await db
-      .collection("handoff_requests")
-      .orderBy("createdAt", "desc")
-      .get();
+    const url = new URL(request.url);
+    const statusFilter = url.searchParams.get("status");
+    const tagFilter = url.searchParams.get("tag");
 
-    const handoffs = snap.docs.map((doc) => {
+    let query = db.collection("inquiries").orderBy("createdAt", "desc");
+    if (statusFilter) {
+      query = query.where("status", "==", statusFilter);
+    }
+
+    const snap = await query.get();
+    let inquiries = snap.docs.map((doc) => {
       const data = doc.data();
       const createdAt = data.createdAt as { toMillis?: () => number } | undefined;
       return {
@@ -24,19 +29,25 @@ export async function GET(request: NextRequest) {
         email: data.email || "",
         message: data.message || "",
         sessionId: data.sessionId || "",
+        source: data.source || "widget",
+        type: data.type || "inquiry",
+        autoTags: data.autoTags || [],
         conversationContext: data.conversationContext || "",
         createdAt: createdAt && typeof createdAt.toMillis === "function"
           ? new Date(createdAt.toMillis()).toISOString()
           : data.createdAt || null,
-        status: data.status || "pending",
-        assignedTo: data.assignedTo || "",
+        status: data.status || "new",
         notes: data.notes || "",
       };
     });
 
-    return Response.json({ handoffs });
+    if (tagFilter) {
+      inquiries = inquiries.filter((i) => i.autoTags.includes(tagFilter));
+    }
+
+    return Response.json({ inquiries });
   } catch (err) {
-    console.error("Admin handoffs error:", err);
-    return Response.json({ error: "Failed to load handoffs" }, { status: 500 });
+    console.error("Admin inquiries error:", err);
+    return Response.json({ error: "Failed to load inquiries" }, { status: 500 });
   }
 }

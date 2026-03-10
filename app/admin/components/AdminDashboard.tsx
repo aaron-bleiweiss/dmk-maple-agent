@@ -167,26 +167,11 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
   // Announcement state
   const [annEnabled, setAnnEnabled] = useState(false);
   const [annText, setAnnText] = useState("");
-  const [annStyle, setAnnStyle] = useState<"info" | "warning" | "success">("info");
+  const [annStyle, setAnnStyle] = useState<"info" | "warning">("info");
   const [annSaving, setAnnSaving] = useState(false);
   const [annLoading, setAnnLoading] = useState(true);
 
   // Handoff requests state
-  interface HandoffRequest {
-    id: string;
-    name: string;
-    email: string;
-    message: string;
-    conversationContext: string;
-    createdAt: string | null;
-    status: string;
-    assignedTo: string;
-    notes: string;
-  }
-  const [handoffs, setHandoffs] = useState<HandoffRequest[]>([]);
-  const [handoffsLoading, setHandoffsLoading] = useState(true);
-  const [expandedHandoff, setExpandedHandoff] = useState<string | null>(null);
-  const [handoffNotes, setHandoffNotes] = useState("");
 
   async function handleResolve(messageId: string) {
     setResolving(messageId);
@@ -352,16 +337,6 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
       .finally(() => setAnnLoading(false));
   }, [idToken]);
 
-  // Load handoff requests
-  useEffect(() => {
-    fetch("/api/admin/handoffs", {
-      headers: { Authorization: `Bearer ${idToken}` },
-    })
-      .then((res) => (res.ok ? res.json() : { handoffs: [] }))
-      .then((data) => setHandoffs(data.handoffs || []))
-      .catch(() => {})
-      .finally(() => setHandoffsLoading(false));
-  }, [idToken]);
 
   async function saveBusinessHours() {
     setBhSaving(true);
@@ -387,18 +362,6 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
     finally { setAnnSaving(false); }
   }
 
-  async function updateHandoff(handoffId: string, updates: { status?: string; assignedTo?: string; notes?: string }) {
-    try {
-      const res = await fetch("/api/admin/handoffs/update", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ handoffId, ...updates }),
-      });
-      if (res.ok) {
-        setHandoffs((prev) => prev.map((h) => (h.id === handoffId ? { ...h, ...updates } : h)));
-      }
-    } catch { /* silently fail */ }
-  }
 
   async function saveSuggestedQuestions() {
     setSqSaving(true);
@@ -804,15 +767,14 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
             <div>
               <label className="text-sm text-gray-400 mb-2 block">Style</label>
               <div className="flex gap-2">
-                {(["info", "warning", "success"] as const).map((s) => (
+                {(["info", "warning"] as const).map((s) => (
                   <button
                     key={s}
                     onClick={() => setAnnStyle(s)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium transition border ${
                       annStyle === s
                         ? s === "info" ? "bg-blue-500/20 border-blue-500 text-blue-300"
-                          : s === "warning" ? "bg-yellow-500/20 border-yellow-500 text-yellow-300"
-                          : "bg-green-500/20 border-green-500 text-green-300"
+                          : "bg-yellow-500/20 border-yellow-500 text-yellow-300"
                         : "border-gray-600 text-gray-400 hover:text-gray-200"
                     }`}
                   >
@@ -845,127 +807,6 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
         )}
       </div>
 
-      {/* Handoff Requests */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <h3 className="text-lg font-semibold text-gray-100">Handoff Requests</h3>
-            {handoffs.filter((h) => h.status === "pending").length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs font-medium">
-                {handoffs.filter((h) => h.status === "pending").length} pending
-              </span>
-            )}
-          </div>
-        </div>
-        {handoffsLoading ? (
-          <p className="text-gray-500 text-sm">Loading...</p>
-        ) : handoffs.length === 0 ? (
-          <p className="text-gray-500">No handoff requests yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-700">
-                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Name</th>
-                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Email</th>
-                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Message</th>
-                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Date</th>
-                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Status</th>
-                  <th className="py-2 w-24" />
-                </tr>
-              </thead>
-              <tbody>
-                {handoffs.map((h) => (
-                  <tr key={h.id} className="border-b border-gray-700/50 last:border-0">
-                    <td className="py-2.5 pr-4 text-gray-200">{h.name}</td>
-                    <td className="py-2.5 pr-4 text-gray-300">{h.email}</td>
-                    <td className="py-2.5 pr-4 text-gray-400 max-w-[200px] truncate">{h.message || "—"}</td>
-                    <td className="py-2.5 pr-4 text-gray-400 whitespace-nowrap">
-                      {h.createdAt ? new Date(h.createdAt).toLocaleDateString() : "—"}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <select
-                        value={h.status}
-                        onChange={(e) => updateHandoff(h.id, { status: e.target.value })}
-                        className="bg-gray-700 border border-gray-600 rounded-lg px-2 py-1 text-xs text-gray-200 focus:outline-none focus:ring-1 focus:ring-[#275B4E]"
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="in-progress">In Progress</option>
-                        <option value="completed">Completed</option>
-                      </select>
-                    </td>
-                    <td className="py-2.5 text-center">
-                      <button
-                        onClick={() => {
-                          if (expandedHandoff === h.id) {
-                            setExpandedHandoff(null);
-                          } else {
-                            setExpandedHandoff(h.id);
-                            setHandoffNotes(h.notes || "");
-                          }
-                        }}
-                        className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400 hover:text-gray-200 hover:border-gray-400 transition"
-                      >
-                        Details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {expandedHandoff && (() => {
-              const h = handoffs.find((x) => x.id === expandedHandoff);
-              if (!h) return null;
-              return (
-                <div className="mt-3 p-4 bg-gray-900 rounded-lg space-y-3">
-                  {h.conversationContext && (
-                    <div>
-                      <p className="text-xs text-gray-500 mb-1">Conversation Context</p>
-                      <pre className="text-xs text-gray-400 whitespace-pre-wrap">{h.conversationContext}</pre>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">Notes</p>
-                    <textarea
-                      value={handoffNotes}
-                      onChange={(e) => setHandoffNotes(e.target.value)}
-                      rows={2}
-                      className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
-                      placeholder="Add notes..."
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        updateHandoff(expandedHandoff, { notes: handoffNotes });
-                        setExpandedHandoff(null);
-                      }}
-                      className="text-sm px-3 py-1 rounded-lg font-medium text-white transition"
-                      style={{ background: ACCENT }}
-                    >
-                      Save
-                    </button>
-                    {h.status === "pending" && (
-                      <button
-                        onClick={() => updateHandoff(h.id, { status: "in-progress", assignedTo: "self" })}
-                        className="text-sm px-3 py-1 rounded-lg font-medium border border-gray-600 text-gray-300 hover:border-gray-400 transition"
-                      >
-                        Assign to Self
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setExpandedHandoff(null)}
-                      className="text-sm px-3 py-1 rounded-lg font-medium text-gray-400 hover:text-gray-200 transition"
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        )}
-      </div>
 
       {/* Chat Volume Over Time */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">

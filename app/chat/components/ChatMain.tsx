@@ -52,6 +52,7 @@ export default function ChatMain({
   const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [leadEmail, setLeadEmail] = useState("");
   const [leadName, setLeadName] = useState("");
+  const [leadMessage, setLeadMessage] = useState("");
 
   // Handoff state
   const [showHandoff, setShowHandoff] = useState(false);
@@ -256,7 +257,9 @@ export default function ChatMain({
       setStreamingText("");
       setIsStreaming(false);
       setIsSending(false);
-      textareaRef.current?.focus();
+      setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 50);
     },
     [input, isSending, sessionId, onSessionCreated, hasRated]
   );
@@ -286,10 +289,10 @@ export default function ChatMain({
     setLeadSubmitted(true);
     setShowLeadCapture(false);
     try {
-      await fetch("/api/chat/lead", {
+      await fetch("/api/chat/inquiry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: leadEmail, name: leadName, sessionId, source: "full-page" }),
+        body: JSON.stringify({ email: leadEmail, name: leadName, message: leadMessage, sessionId, source: "full-page" }),
       });
     } catch { /* silently fail */ }
   }
@@ -298,10 +301,10 @@ export default function ChatMain({
     if (!handoffName.trim() || !handoffEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(handoffEmail)) return;
     setHandoffSubmitting(true);
     try {
-      await fetch("/api/chat/handoff", {
+      await fetch("/api/chat/inquiry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: handoffName, email: handoffEmail, message: handoffMessage, sessionId }),
+        body: JSON.stringify({ name: handoffName, email: handoffEmail, message: handoffMessage, sessionId, source: "full-page" }),
       });
       setHandoffSubmitted(true);
       setTimeout(() => setShowHandoff(false), 5000);
@@ -529,6 +532,13 @@ export default function ChatMain({
                     placeholder="Your name (optional)"
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E]"
                   />
+                  <textarea
+                    value={leadMessage}
+                    onChange={(e) => setLeadMessage(e.target.value)}
+                    placeholder="Leave a note (optional)"
+                    rows={2}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E] resize-none"
+                  />
                   <div className="flex gap-2">
                     <button
                       onClick={handleLeadSubmit}
@@ -549,7 +559,7 @@ export default function ChatMain({
           )}
           {leadSubmitted && (
             <div className="flex justify-start mt-1">
-              <span className="text-xs text-green-600">Thanks! A DMK specialist will reach out soon.</span>
+              <span className="text-xs text-[#275B4E]">Thanks! A DMK specialist will reach out soon.</span>
             </div>
           )}
         </div>
@@ -616,7 +626,7 @@ export default function ChatMain({
           <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 shadow-xl">
             {handoffSubmitted ? (
               <div className="text-center py-6">
-                <div className="text-green-600 font-semibold mb-2">Request submitted!</div>
+                <div className="text-[#275B4E] font-semibold mb-2">Request submitted!</div>
                 <p className="text-gray-500 text-sm">A DMK team member will reach out to you shortly at {handoffEmail}.</p>
               </div>
             ) : (

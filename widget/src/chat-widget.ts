@@ -149,7 +149,7 @@ export function createWidget(config: WidgetConfig): void {
             <button class="dmk-handoff-submit" style="flex:1;padding:8px;border:none;border-radius:8px;background:${accentColor};color:#fff;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;">Submit</button>
             <button class="dmk-handoff-cancel" style="padding:8px 16px;border:1px solid #ddd;border-radius:8px;background:none;font-size:13px;cursor:pointer;font-family:inherit;color:#666;">Cancel</button>
           </div>
-          <div class="dmk-handoff-result" style="display:none;font-size:12px;color:#22c55e;text-align:center;"></div>
+          <div class="dmk-handoff-result" style="display:none;font-size:12px;color:#275B4E;text-align:center;"></div>
         </div>
       </div>
       <div class="dmk-chat-input-area">
@@ -326,10 +326,10 @@ export function createWidget(config: WidgetConfig): void {
     );
     return linked.split("\n").map((line) => {
       if (/^(\d+\.\s|- )/.test(line)) {
-        return `<span style="display:inline-block;padding-left:12px;text-indent:-12px">${line}</span>`;
+        return `<span style="display:inline-block;padding-left:24px;text-indent:-24px">${line}</span>`;
       }
       if (/^\s{2,}/.test(line)) {
-        return `<span style="display:inline-block;padding-left:12px">${line.trimStart()}</span>`;
+        return `<span style="display:inline-block;padding-left:24px">${line.trimStart()}</span>`;
       }
       return line;
     }).join("<br>");
@@ -467,6 +467,7 @@ export function createWidget(config: WidgetConfig): void {
       <div style="display:flex;flex-direction:column;gap:6px;">
         <input class="dmk-lead-email" type="email" placeholder="Your email *" style="padding:6px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;font-family:inherit;outline:none;" />
         <input class="dmk-lead-name" type="text" placeholder="Your name (optional)" style="padding:6px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;font-family:inherit;outline:none;" />
+        <textarea class="dmk-lead-message" placeholder="Leave a note (optional)" rows="2" style="padding:6px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;font-family:inherit;outline:none;resize:none;"></textarea>
         <button class="dmk-lead-submit" style="padding:6px 12px;border:none;border-radius:8px;background:${accentColor};color:#fff;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;">Submit</button>
       </div>
     `;
@@ -476,8 +477,10 @@ export function createWidget(config: WidgetConfig): void {
     container.querySelector(".dmk-lead-submit")?.addEventListener("click", async () => {
       const emailInput = container.querySelector(".dmk-lead-email") as HTMLInputElement;
       const nameInput = container.querySelector(".dmk-lead-name") as HTMLInputElement;
+      const messageInput = container.querySelector(".dmk-lead-message") as HTMLTextAreaElement;
       const email = emailInput?.value?.trim();
       const name = nameInput?.value?.trim();
+      const message = messageInput?.value?.trim();
 
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         emailInput.style.borderColor = "#ef4444";
@@ -486,14 +489,14 @@ export function createWidget(config: WidgetConfig): void {
 
       leadSubmitted = true;
       try {
-        await fetch(`${apiBase}/api/chat/lead`, {
+        await fetch(`${apiBase}/api/chat/inquiry`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, name, sessionId, source: "widget" }),
+          body: JSON.stringify({ email, name, message, sessionId, source: "chat-widget" }),
         });
       } catch { /* silently fail */ }
 
-      container.innerHTML = '<div style="font-size:12px;color:#22c55e;padding:4px 0;">Thanks! A DMK specialist will reach out soon.</div>';
+      container.innerHTML = '<div style="font-size:12px;color:#275B4E;padding:4px 0;">Thanks! A DMK specialist will reach out soon.</div>';
       setTimeout(() => container.remove(), 4000);
     });
   }
@@ -531,10 +534,10 @@ export function createWidget(config: WidgetConfig): void {
     handoffSubmitBtn.setAttribute("disabled", "true");
 
     try {
-      await fetch(`${apiBase}/api/chat/handoff`, {
+      await fetch(`${apiBase}/api/chat/inquiry`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, message, sessionId }),
+        body: JSON.stringify({ name, email, message, sessionId, source: "chat-widget" }),
       });
       handoffResult.textContent = `Request submitted! A DMK team member will reach out to you shortly at ${email}.`;
       handoffResult.style.display = "block";
@@ -625,10 +628,7 @@ export function createWidget(config: WidgetConfig): void {
           if (assistantResponseCount === 2) {
             showRatingPrompt();
           }
-          // Show lead capture after 3+ messages if not yet shown
-          if (assistantResponseCount >= 3 && !leadCaptureShown && !leadSubmitted && hasRated) {
-            showLeadCapture();
-          }
+
         },
         onError(data) {
           typingEl.remove();
