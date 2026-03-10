@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
     let conversationMessages: string[] = [];
     if (sessionId) {
       try {
+        console.log("[inquiry] Fetching messages for sessionId:", sessionId);
         const messagesSnap = await db
           .collection("chat_messages")
           .where("sessionId", "==", sessionId)
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
           .limit(5)
           .get();
 
+        console.log("[inquiry] Messages found:", messagesSnap.docs.length);
         const msgs = messagesSnap.docs
           .map((doc) => {
             const data = doc.data();
@@ -44,9 +46,11 @@ export async function POST(request: NextRequest) {
 
         conversationContext = msgs.join("\n\n");
         conversationMessages = msgs;
-      } catch {
-        // silently fail context fetch
+      } catch (err) {
+        console.error("[inquiry] Failed to fetch messages:", err);
       }
+    } else {
+      console.log("[inquiry] No sessionId provided, skipping message fetch");
     }
 
     const docRef = await db.collection("inquiries").add({
@@ -79,6 +83,9 @@ export async function POST(request: NextRequest) {
 }
 
 async function autoTagInquiry(docId: string, messages: string[]) {
+  const prompt = `Conversation:\n${messages.join("\n")}`;
+  console.log("[inquiry] Auto-tagging docId:", docId);
+  console.log("[inquiry] Tagging prompt:", prompt);
   try {
     const openai = getOpenAIClient();
     const response = await openai.chat.completions.create({
@@ -93,7 +100,7 @@ Return only the JSON array, nothing else.`,
         },
         {
           role: "user",
-          content: `Conversation:\n${messages.join("\n")}`,
+          content: prompt,
         },
       ],
       temperature: 0,
@@ -101,12 +108,14 @@ Return only the JSON array, nothing else.`,
     });
 
     const content = response.choices[0]?.message?.content?.trim() || "[]";
+    console.log("[inquiry] GPT response:", content);
     const tags = JSON.parse(content);
     if (Array.isArray(tags)) {
       const db = getDb();
       await db.collection("inquiries").doc(docId).update({ autoTags: tags });
+      console.log("[inquiry] Tags saved:", tags);
     }
-  } catch {
-    // silently fail auto-tagging
+  } catch (err) {
+    console.error("[inquiry] Auto-tagging failed:", err);
   }
 }
