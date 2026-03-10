@@ -415,7 +415,9 @@ export function createWidget(config: WidgetConfig): void {
         i++;
       }
     }
-    return result.join("<br>");
+    return result.join("<br>")
+      .replace(/<\/ol><br>/g, "</ol>")
+      .replace(/<\/ul><br>/g, "</ul>");
   }
 
   function addMessage(role: string, content: string): HTMLElement {
