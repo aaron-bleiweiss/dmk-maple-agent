@@ -176,6 +176,20 @@ export function getStyles(accentColor: string): string {
     .dmk-chat-msg-assistant a:hover {
       opacity: 0.8;
     }
+    .dmk-chat-msg-assistant ol,
+    .dmk-chat-msg-assistant ul {
+      margin: 4px 0;
+      padding-left: 24px;
+    }
+    .dmk-chat-msg-assistant ol {
+      list-style-type: decimal;
+    }
+    .dmk-chat-msg-assistant ul {
+      list-style-type: disc;
+    }
+    .dmk-chat-msg-assistant li {
+      margin-bottom: 6px;
+    }
 
     /* Typing indicator */
     .dmk-chat-typing {

@@ -326,20 +326,73 @@ export function createWidget(config: WidgetConfig): void {
       /https?:\/\/[^\s<>&"')\]]+[^\s<>&"')\].,!?]/g,
       (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
-    return linked.split("\n").map((line) => {
-      const numberedMatch = line.match(/^(\d+\.\s)(.*)/);
+    const lines = linked.split("\n");
+    const result: string[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      const numberedMatch = lines[i].match(/^(\d+)\.\s+(.*)/);
+      const bulletMatch = !numberedMatch && lines[i].match(/^-\s+(.*)/);
+
       if (numberedMatch) {
-        return `<div style="display:flex;gap:4px"><span style="flex-shrink:0">${numberedMatch[1]}</span><span>${numberedMatch[2]}</span></div>`;
+        const items: string[] = [];
+        while (i < lines.length) {
+          const nm = lines[i].match(/^(\d+)\.\s+(.*)/);
+          if (!nm && items.length > 0 && lines[i].trim() === "") {
+            i++;
+            continue;
+          }
+          if (nm) {
+            let body = nm[2];
+            i++;
+            while (i < lines.length
+                   && !lines[i].match(/^\d+\.\s/)
+                   && !(lines[i].trim() === ""
+                        && i + 1 < lines.length
+                        && lines[i + 1].match(/^\d+\.\s/))) {
+              if (lines[i].trim() !== "") {
+                body += "<br>" + lines[i].trim();
+              }
+              i++;
+            }
+            items.push("<li>" + body + "</li>");
+          } else {
+            break;
+          }
+        }
+        result.push("<ol>" + items.join("") + "</ol>");
+      } else if (bulletMatch) {
+        const items: string[] = [];
+        while (i < lines.length) {
+          const bm = lines[i].match(/^-\s+(.*)/);
+          if (!bm && items.length > 0 && lines[i].trim() === "") {
+            i++;
+            continue;
+          }
+          if (bm) {
+            let body = bm[1];
+            i++;
+            while (i < lines.length
+                   && !lines[i].match(/^-\s/)
+                   && !(lines[i].trim() === ""
+                        && i + 1 < lines.length
+                        && lines[i + 1].match(/^-\s/))) {
+              if (lines[i].trim() !== "") {
+                body += "<br>" + lines[i].trim();
+              }
+              i++;
+            }
+            items.push("<li>" + body + "</li>");
+          } else {
+            break;
+          }
+        }
+        result.push("<ul>" + items.join("") + "</ul>");
+      } else {
+        result.push(lines[i]);
+        i++;
       }
-      const bulletMatch = line.match(/^(- )(.*)/);
-      if (bulletMatch) {
-        return `<div style="display:flex;gap:4px"><span style="flex-shrink:0">-</span><span>${bulletMatch[2]}</span></div>`;
-      }
-      if (/^\s{2,}/.test(line)) {
-        return `<div style="padding-left:24px">${line.trimStart()}</div>`;
-      }
-      return line;
-    }).join("<br>");
+    }
+    return result.join("<br>");
   }
 
   function addMessage(role: string, content: string): HTMLElement {
