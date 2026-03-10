@@ -79,7 +79,7 @@ function linkify(text: string): React.ReactNode[] {
   return parts;
 }
 
-const SUGGESTED_QUESTIONS = [
+const DEFAULT_QUESTIONS = [
   "What products does DMK offer?",
   "How can I contact support?",
   "Tell me about your services",
@@ -98,6 +98,11 @@ export default function ChatMain({
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [chatDisabled, setChatDisabled] = useState(false);
+  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>(DEFAULT_QUESTIONS);
+  const [assistantCount, setAssistantCount] = useState(0);
+  const [hasRated, setHasRated] = useState(false);
+  const [showRating, setShowRating] = useState(false);
+  const [ratingThanks, setRatingThanks] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const userScrolledUp = useRef(false);
@@ -109,6 +114,16 @@ export default function ChatMain({
       .then((res) => res.json())
       .then((data) => {
         if (data.status === "disabled") setChatDisabled(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Fetch suggested questions
+  useEffect(() => {
+    fetch("/api/chat/suggested-questions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.questions?.length > 0) setSuggestedQuestions(data.questions);
       })
       .catch(() => {});
   }, []);
@@ -239,6 +254,11 @@ export default function ChatMain({
             ...prev,
             { role: "assistant", content: accumulated },
           ]);
+          setAssistantCount((c) => {
+            const next = c + 1;
+            if (next === 2 && !hasRated) setShowRating(true);
+            return next;
+          });
         }
       } catch {
         setMessages((prev) => [
@@ -255,8 +275,24 @@ export default function ChatMain({
       setIsSending(false);
       textareaRef.current?.focus();
     },
-    [input, isSending, sessionId, onSessionCreated]
+    [input, isSending, sessionId, onSessionCreated, hasRated]
   );
+
+  async function handleRate(rating: "positive" | "negative") {
+    setHasRated(true);
+    setShowRating(false);
+    setRatingThanks(true);
+    setTimeout(() => setRatingThanks(false), 3000);
+    try {
+      await fetch("/api/chat/rate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, rating }),
+      });
+    } catch {
+      // silently fail
+    }
+  }
 
   // Textarea auto-resize
   const handleInputChange = useCallback(
@@ -332,11 +368,11 @@ export default function ChatMain({
                 Ask us anything about DMK.
               </p>
               <div className="flex flex-wrap gap-3 justify-center">
-                {SUGGESTED_QUESTIONS.map((q, i) => (
+                {suggestedQuestions.map((q, i) => (
                   <button
                     key={i}
                     onClick={() => handleSend(q)}
-                    className="px-4 py-2 rounded-full border border-gray-300 text-gray-600 text-sm hover:bg-gray-100 transition"
+                    className="px-4 py-2 rounded-full border border-[#275B4E] text-[#275B4E] text-sm hover:bg-[#275B4E] hover:text-white transition"
                   >
                     {q}
                   </button>
@@ -379,6 +415,32 @@ export default function ChatMain({
                 <div className="w-2 h-2 bg-[#999] rounded-full animate-bounce" style={{ animationDelay: "200ms" }} />
                 <div className="w-2 h-2 bg-[#999] rounded-full animate-bounce" style={{ animationDelay: "400ms" }} />
               </div>
+            </div>
+          )}
+
+          {/* Rating prompt */}
+          {showRating && !hasRated && (
+            <div className="flex items-center justify-center gap-3 py-3">
+              <span className="text-xs text-gray-400">Was this helpful?</span>
+              <button
+                onClick={() => handleRate("positive")}
+                className="text-gray-400 hover:text-green-500 transition p-1"
+                title="Thumbs up"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+              </button>
+              <button
+                onClick={() => handleRate("negative")}
+                className="text-gray-400 hover:text-red-500 transition p-1"
+                title="Thumbs down"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"/><path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
+              </button>
+            </div>
+          )}
+          {ratingThanks && (
+            <div className="flex justify-center py-2">
+              <span className="text-xs text-gray-400">Thanks for your feedback!</span>
             </div>
           )}
         </div>

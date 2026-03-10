@@ -10,9 +10,10 @@ import {
 import { getClientAuth } from "@/lib/firebase-client";
 import AdminDashboard from "./components/AdminDashboard";
 import KnowledgeBaseEditor from "./components/KnowledgeBaseEditor";
+import ConversationViewer from "./components/ConversationViewer";
 import UserManagement from "./components/UserManagement";
 
-type Tab = "dashboard" | "knowledge-base" | "users";
+type Tab = "dashboard" | "knowledge-base" | "conversations" | "users";
 
 export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -178,6 +179,7 @@ export default function AdminPage() {
   const tabs: { key: Tab; label: string }[] = [
     { key: "dashboard", label: "Dashboard" },
     { key: "knowledge-base", label: "Knowledge Base" },
+    { key: "conversations", label: "Conversations" },
     { key: "users", label: "Users" },
   ];
 
@@ -216,6 +218,9 @@ export default function AdminPage() {
         {activeTab === "dashboard" && <AdminDashboard idToken={idToken!} />}
         {activeTab === "knowledge-base" && (
           <KnowledgeBaseEditor idToken={idToken!} />
+        )}
+        {activeTab === "conversations" && (
+          <ConversationViewer idToken={idToken!} />
         )}
         {activeTab === "users" && (
           <UserManagement idToken={idToken!} currentUserEmail={userEmail!} />

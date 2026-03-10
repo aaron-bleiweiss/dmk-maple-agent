@@ -130,6 +130,22 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
   const [showClearErrorsModal, setShowClearErrorsModal] = useState(false);
   const [clearingErrors, setClearingErrors] = useState(false);
 
+  // FAQ modal state
+  const [faqModalOpen, setFaqModalOpen] = useState(false);
+  const [faqQuestion, setFaqQuestion] = useState("");
+  const [faqAnswer, setFaqAnswer] = useState("");
+  const [faqMessageId, setFaqMessageId] = useState("");
+  const [faqSaving, setFaqSaving] = useState(false);
+  const [faqSuccess, setFaqSuccess] = useState(false);
+
+  // Suggested questions state
+  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
+  const [sqLoading, setSqLoading] = useState(true);
+  const [sqSaving, setSqSaving] = useState(false);
+
+  // Live visitors
+  const [activeVisitors, setActiveVisitors] = useState<number>(0);
+
   async function handleResolve(messageId: string) {
     setResolving(messageId);
     try {
@@ -196,6 +212,84 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
     }
   }
 
+  function openFaqModal(fq: FlaggedQuestion) {
+    setFaqQuestion(fq.question);
+    setFaqAnswer("");
+    setFaqMessageId(fq.messageId);
+    setFaqSuccess(false);
+    setFaqModalOpen(true);
+  }
+
+  async function handleFaqSubmit() {
+    if (!faqAnswer.trim()) return;
+    setFaqSaving(true);
+    try {
+      const kbRes = await fetch("/api/admin/knowledge-base", {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (!kbRes.ok) throw new Error("Failed to load KB");
+      const kbData = await kbRes.json();
+      const currentContent = kbData.content || "";
+      const newEntry = `\n\nQ: ${faqQuestion}\nA: ${faqAnswer.trim()}`;
+      const updatedContent = currentContent + newEntry;
+
+      const saveRes = await fetch("/api/admin/knowledge-base", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ content: updatedContent }),
+      });
+      if (!saveRes.ok) throw new Error("Failed to save KB");
+
+      await fetch("/api/admin/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ messageId: faqMessageId }),
+      });
+
+      if (stats) {
+        setStats({
+          ...stats,
+          flaggedQuestions: stats.flaggedQuestions.map((fq) =>
+            fq.messageId === faqMessageId ? { ...fq, resolved: true } : fq
+          ),
+        });
+      }
+
+      setFaqSuccess(true);
+      setTimeout(() => setFaqModalOpen(false), 1500);
+    } catch {
+      // silently fail
+    } finally {
+      setFaqSaving(false);
+    }
+  }
+
+  // Load suggested questions
+  useEffect(() => {
+    fetch("/api/admin/suggested-questions", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : { questions: [] }))
+      .then((data) => setSuggestedQuestions(data.questions || []))
+      .catch(() => {})
+      .finally(() => setSqLoading(false));
+  }, [idToken]);
+
+  async function saveSuggestedQuestions() {
+    setSqSaving(true);
+    try {
+      await fetch("/api/admin/suggested-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ questions: suggestedQuestions }),
+      });
+    } catch {
+      // silently fail
+    } finally {
+      setSqSaving(false);
+    }
+  }
+
   useEffect(() => {
     fetch("/api/admin/stats", {
       headers: { Authorization: `Bearer ${idToken}` },
@@ -209,10 +303,27 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
         setStats(data);
         setChatEnabled(data.chatEnabled);
         setChatToggledAt(data.chatToggledAt);
+        if (data.activeVisitors !== undefined) setActiveVisitors(data.activeVisitors);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  // Poll for live visitor count every 30 seconds
+  useEffect(() => {
+    if (!idToken) return;
+    const interval = setInterval(() => {
+      fetch("/api/admin/stats", {
+        headers: { Authorization: `Bearer ${idToken}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.activeVisitors !== undefined) setActiveVisitors(data.activeVisitors);
+        })
+        .catch(() => {});
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [idToken]);
 
   if (loading) {
     return (
@@ -253,8 +364,20 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Chat Kill Switch */}
+      {/* Chat Kill Switch + Live Visitors */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex items-center justify-between">
+        <div className="flex items-center gap-5">
+          {/* Live visitors indicator */}
+          <div className="flex items-center gap-2 pr-4 border-r border-gray-700">
+            <div className="relative flex items-center justify-center">
+              <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
+              <div className="absolute w-2.5 h-2.5 rounded-full bg-green-500 animate-ping" />
+            </div>
+            <span className="text-sm text-gray-300">
+              <span className="font-semibold text-gray-100">{activeVisitors}</span> active now
+            </span>
+          </div>
+        </div>
         <div className="flex items-center gap-3">
           <div className="relative">
             <div
@@ -322,7 +445,7 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
         <StatCard title="Total Conversations" value={stats.totalSessions} />
         <StatCard title="Total Messages" value={stats.totalMessages} />
         <StatCard
@@ -335,6 +458,70 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
           title="Avg Msgs/Conversation"
           value={stats.avgMessagesPerSession.toFixed(1)}
         />
+        <StatCard
+          title="Satisfaction"
+          value={
+            (stats as Stats & { satisfactionRate?: number }).satisfactionRate !== undefined
+              ? `${((stats as Stats & { satisfactionRate?: number }).satisfactionRate ?? 0).toFixed(0)}%`
+              : "N/A"
+          }
+          subtitle={
+            (stats as Stats & { totalRated?: number }).totalRated
+              ? `${(stats as Stats & { positiveCount?: number }).positiveCount ?? 0} positive, ${(stats as Stats & { negativeCount?: number }).negativeCount ?? 0} negative`
+              : "No ratings yet"
+          }
+        />
+      </div>
+
+      {/* Suggested Questions */}
+      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+        <h3 className="text-lg font-semibold text-gray-100 mb-4">
+          Suggested Questions
+        </h3>
+        {sqLoading ? (
+          <p className="text-gray-500 text-sm">Loading...</p>
+        ) : (
+          <div className="space-y-3">
+            {suggestedQuestions.map((q, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={q}
+                  onChange={(e) => {
+                    const updated = [...suggestedQuestions];
+                    updated[i] = e.target.value;
+                    setSuggestedQuestions(updated);
+                  }}
+                  className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E]"
+                />
+                <button
+                  onClick={() => setSuggestedQuestions(suggestedQuestions.filter((_, j) => j !== i))}
+                  className="text-gray-500 hover:text-red-400 transition p-1 text-sm"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <div className="flex items-center gap-3 pt-1">
+              {suggestedQuestions.length < 4 && (
+                <button
+                  onClick={() => setSuggestedQuestions([...suggestedQuestions, ""])}
+                  className="text-sm px-3 py-1.5 rounded-lg font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 transition"
+                >
+                  Add Question
+                </button>
+              )}
+              <button
+                onClick={saveSuggestedQuestions}
+                disabled={sqSaving}
+                className="text-sm px-4 py-1.5 rounded-lg font-medium text-white transition disabled:opacity-50"
+                style={{ background: ACCENT }}
+              >
+                {sqSaving ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Chat Volume Over Time */}
@@ -494,7 +681,7 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
                   <th className="text-left py-2 pr-4 text-gray-400 font-medium">
                     Session ID
                   </th>
-                  <th className="py-2 w-10" />
+                  <th className="py-2 w-32" />
                 </tr>
               </thead>
               <tbody>
@@ -524,27 +711,35 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
                     </td>
                     <td className="py-2.5 text-center">
                       {!fq.resolved && (
-                        <button
-                          onClick={() => handleResolve(fq.messageId)}
-                          disabled={resolving === fq.messageId}
-                          className="text-gray-500 hover:text-red-400 transition p-1"
-                          title="Mark as resolved"
-                        >
-                          {resolving === fq.messageId ? (
-                            <span className="text-xs">...</span>
-                          ) : (
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth={2}
-                              className="w-4 h-4"
-                            >
-                              <path d="M18 6L6 18M6 6l12 12" />
-                            </svg>
-                          )}
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            onClick={() => openFaqModal(fq)}
+                            className="text-xs px-2 py-0.5 rounded border border-gray-600 text-gray-400 hover:text-gray-200 hover:border-gray-400 transition"
+                          >
+                            Add to FAQ
+                          </button>
+                          <button
+                            onClick={() => handleResolve(fq.messageId)}
+                            disabled={resolving === fq.messageId}
+                            className="text-gray-500 hover:text-red-400 transition p-1"
+                            title="Mark as resolved"
+                          >
+                            {resolving === fq.messageId ? (
+                              <span className="text-xs">...</span>
+                            ) : (
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={2}
+                                className="w-4 h-4"
+                              >
+                                <path d="M18 6L6 18M6 6l12 12" />
+                              </svg>
+                            )}
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -795,6 +990,60 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* FAQ Modal */}
+      {faqModalOpen && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+          <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 max-w-lg w-full mx-4">
+            {faqSuccess ? (
+              <div className="text-center py-8">
+                <div className="text-green-400 text-lg font-semibold mb-2">
+                  Added to Knowledge Base
+                </div>
+                <p className="text-gray-400 text-sm">
+                  The FAQ has been published and the question has been resolved.
+                </p>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-lg font-semibold text-gray-100 mb-4">Add to FAQ</h3>
+                <div className="mb-4">
+                  <label className="text-sm text-gray-400 mb-1 block">User&apos;s Question</label>
+                  <div className="bg-gray-900 rounded-lg px-3 py-2 text-sm text-gray-300">
+                    {faqQuestion || "Unknown question"}
+                  </div>
+                </div>
+                <div className="mb-5">
+                  <label className="text-sm text-gray-400 mb-1 block">Answer</label>
+                  <textarea
+                    value={faqAnswer}
+                    onChange={(e) => setFaqAnswer(e.target.value)}
+                    placeholder="Type the answer..."
+                    rows={4}
+                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => setFaqModalOpen(false)}
+                    className="px-4 py-2 rounded-lg text-gray-300 text-sm hover:bg-gray-700 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleFaqSubmit}
+                    disabled={faqSaving || !faqAnswer.trim()}
+                    className="px-4 py-2 rounded-lg text-white text-sm font-medium transition disabled:opacity-50"
+                    style={{ background: ACCENT }}
+                  >
+                    {faqSaving ? "Publishing..." : "Add & Publish"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -96,6 +96,10 @@ export function createWidget(config: WidgetConfig): void {
   let isSending = false;
   let currentTitle = "";
   let userScrolledUp = false;
+  let assistantResponseCount = 0;
+  let ratingShown = false;
+  let hasRated = false;
+  let suggestedQuestionsShown = false;
 
   // Create FAB
   const fab = document.createElement("button");
@@ -307,6 +311,78 @@ export function createWidget(config: WidgetConfig): void {
     }
   }
 
+  async function showSuggestedQuestions() {
+    if (suggestedQuestionsShown) return;
+    suggestedQuestionsShown = true;
+    try {
+      const res = await fetch(`${apiBase}/api/chat/suggested-questions`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const questions: string[] = data.questions || [];
+      if (questions.length === 0) return;
+
+      const container = document.createElement("div");
+      container.className = "dmk-chat-suggested";
+      for (const q of questions) {
+        const btn = document.createElement("button");
+        btn.className = "dmk-chat-suggested-btn";
+        btn.textContent = q;
+        btn.addEventListener("click", () => {
+          container.remove();
+          textarea.value = q;
+          handleSend();
+        });
+        container.appendChild(btn);
+      }
+      messagesContainer.appendChild(container);
+      scrollToBottom();
+    } catch {
+      // silently fail
+    }
+  }
+
+  function removeSuggestedQuestions() {
+    const el = messagesContainer.querySelector(".dmk-chat-suggested");
+    if (el) el.remove();
+  }
+
+  function showRatingPrompt() {
+    if (ratingShown || hasRated) return;
+    ratingShown = true;
+
+    const container = document.createElement("div");
+    container.className = "dmk-chat-rating";
+    container.innerHTML = `
+      <span class="dmk-chat-rating-text">Was this helpful?</span>
+      <button class="dmk-chat-rating-btn dmk-chat-rating-up" aria-label="Thumbs up">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+      </button>
+      <button class="dmk-chat-rating-btn dmk-chat-rating-down" aria-label="Thumbs down">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"/><path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
+      </button>
+    `;
+    messagesContainer.appendChild(container);
+    scrollToBottom();
+
+    const submitRating = async (rating: string) => {
+      hasRated = true;
+      container.innerHTML = '<span class="dmk-chat-rating-text">Thanks for your feedback!</span>';
+      try {
+        await fetch(`${apiBase}/api/chat/rate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, rating }),
+        });
+      } catch {
+        // silently fail
+      }
+      setTimeout(() => container.remove(), 3000);
+    };
+
+    container.querySelector(".dmk-chat-rating-up")?.addEventListener("click", () => submitRating("positive"));
+    container.querySelector(".dmk-chat-rating-down")?.addEventListener("click", () => submitRating("negative"));
+  }
+
   // --- Send message ---
   async function handleSend() {
     const text = textarea.value.trim();
@@ -319,6 +395,7 @@ export function createWidget(config: WidgetConfig): void {
     textarea.value = "";
     textarea.style.height = "auto";
 
+    removeSuggestedQuestions();
     addMessage("user", text);
     scrollToBottom(true);
     const typingEl = showTypingIndicator();
@@ -374,6 +451,11 @@ export function createWidget(config: WidgetConfig): void {
               title: currentTitle,
               timestamp: Date.now(),
             });
+          }
+          // Track assistant responses and show rating after 2nd
+          assistantResponseCount++;
+          if (assistantResponseCount === 2) {
+            showRatingPrompt();
           }
         },
         onError(data) {
@@ -433,9 +515,14 @@ export function createWidget(config: WidgetConfig): void {
     // Reset state
     sessionId = null;
     currentTitle = "";
+    assistantResponseCount = 0;
+    ratingShown = false;
+    hasRated = false;
+    suggestedQuestionsShown = false;
     setCookie("dmk_session_id", "", -1);
     messagesContainer.innerHTML = "";
     showGreeting();
+    showSuggestedQuestions();
     switchToTab("chat");
     textarea.focus();
   });
@@ -468,6 +555,7 @@ export function createWidget(config: WidgetConfig): void {
           loadExistingSession();
         } else {
           showGreeting();
+          showSuggestedQuestions();
         }
       }
     }

@@ -111,6 +111,12 @@ export async function POST(request: NextRequest) {
     }
     console.log("[Chat API] Session resolved:", Date.now() - startTime, "ms");
 
+    // Track active visitor (fire-and-forget)
+    db.collection("active_visitors").doc(sessionId).set({
+      lastActive: FieldValue.serverTimestamp(),
+      sessionId,
+    }).catch(() => {});
+
     // Save user message
     await db.collection("chat_messages").add({
       sessionId,

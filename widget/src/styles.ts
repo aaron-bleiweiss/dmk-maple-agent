@@ -331,6 +331,67 @@ export function getStyles(accentColor: string): string {
       font-size: 13px;
     }
 
+    /* Suggested questions */
+    .dmk-chat-suggested {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px 0;
+    }
+    .dmk-chat-suggested-btn {
+      background: none;
+      border: 1px solid ${accentColor};
+      color: ${accentColor};
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      line-height: 1.3;
+    }
+    .dmk-chat-suggested-btn:hover {
+      background: ${accentColor};
+      color: #fff;
+    }
+
+    /* Rating prompt */
+    .dmk-chat-rating {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 0;
+    }
+    .dmk-chat-rating-text {
+      font-size: 12px;
+      color: #999;
+    }
+    .dmk-chat-rating-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, background 0.15s;
+      color: #999;
+    }
+    .dmk-chat-rating-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+    .dmk-chat-rating-up:hover {
+      color: #22c55e;
+      background: rgba(34,197,94,0.1);
+    }
+    .dmk-chat-rating-down:hover {
+      color: #ef4444;
+      background: rgba(239,68,68,0.1);
+    }
+
     @media (max-width: 420px) {
       .dmk-chat-panel {
         width: calc(100vw - 20px);

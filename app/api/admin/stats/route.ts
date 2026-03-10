@@ -229,6 +229,30 @@ export async function GET(request: NextRequest) {
     ).length;
     const errorAlert = errorsLastHour >= 5;
 
+    // Satisfaction metrics
+    let totalRated = 0;
+    let positiveCount = 0;
+    let negativeCount = 0;
+    for (const s of sessions) {
+      const sData = s as Record<string, unknown>;
+      if (sData.rating === "positive") {
+        totalRated++;
+        positiveCount++;
+      } else if (sData.rating === "negative") {
+        totalRated++;
+        negativeCount++;
+      }
+    }
+    const satisfactionRate = totalRated > 0 ? (positiveCount / totalRated) * 100 : 0;
+
+    // Active visitors (sessions with activity in the last 5 minutes)
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    const activeVisitorsSnap = await db
+      .collection("active_visitors")
+      .where("lastActive", ">=", fiveMinutesAgo)
+      .get();
+    const activeVisitors = activeVisitorsSnap.size;
+
     // Chat config status
     const configDoc = await db.collection("config").doc("chat").get();
     const chatEnabled = configDoc.exists ? configDoc.data()?.enabled !== false : true;
@@ -265,6 +289,11 @@ export async function GET(request: NextRequest) {
       errorLogs,
       recentErrorCount,
       errorAlert,
+      totalRated,
+      positiveCount,
+      negativeCount,
+      satisfactionRate,
+      activeVisitors,
     });
   } catch (err) {
     console.error("Admin stats error:", err);

@@ -1,0 +1,404 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+
+const ACCENT = "#275B4E";
+
+interface ConversationSession {
+  id: string;
+  sessionId: string;
+  title: string;
+  messageCount: number;
+  lastMessageAt: string | null;
+  userCity: string;
+  userCountry: string;
+}
+
+interface ConversationMessage {
+  id: string;
+  role: string;
+  content: string;
+  flagged: boolean;
+  resolved: boolean;
+  createdAt: string | null;
+  responseTimeMs: number | null;
+  tokensUsed: { input: number; output: number; total: number } | null;
+}
+
+function formatRelativeTime(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
+  return new Date(dateStr).toLocaleDateString();
+}
+
+export default function ConversationViewer({ idToken }: { idToken: string }) {
+  const [sessions, setSessions] = useState<ConversationSession[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [selectedSession, setSelectedSession] = useState<ConversationSession | null>(null);
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+
+  // FAQ modal state
+  const [faqModalOpen, setFaqModalOpen] = useState(false);
+  const [faqQuestion, setFaqQuestion] = useState("");
+  const [faqAnswer, setFaqAnswer] = useState("");
+  const [faqMessageId, setFaqMessageId] = useState("");
+  const [faqSaving, setFaqSaving] = useState(false);
+  const [faqSuccess, setFaqSuccess] = useState(false);
+
+  const fetchSessions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(page), limit: "20" });
+      if (search) params.set("search", search);
+      const res = await fetch(`/api/admin/conversations?${params}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSessions(data.sessions);
+        setTotal(data.total);
+        setTotalPages(data.totalPages);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setLoading(false);
+    }
+  }, [idToken, page, search]);
+
+  useEffect(() => {
+    fetchSessions();
+  }, [fetchSessions]);
+
+  // Debounced search
+  const [searchInput, setSearchInput] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  async function loadMessages(session: ConversationSession) {
+    setSelectedSession(session);
+    setLoadingMessages(true);
+    try {
+      const res = await fetch(
+        `/api/admin/conversations/messages?sessionId=${encodeURIComponent(session.sessionId)}`,
+        { headers: { Authorization: `Bearer ${idToken}` } }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setMessages(data.messages);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setLoadingMessages(false);
+    }
+  }
+
+  function openFaqModal(flaggedMsg: ConversationMessage) {
+    // Find the user message before this flagged one
+    const idx = messages.findIndex((m) => m.id === flaggedMsg.id);
+    let question = "";
+    for (let i = idx - 1; i >= 0; i--) {
+      if (messages[i].role === "user") {
+        question = messages[i].content;
+        break;
+      }
+    }
+    setFaqQuestion(question);
+    setFaqAnswer("");
+    setFaqMessageId(flaggedMsg.id);
+    setFaqSuccess(false);
+    setFaqModalOpen(true);
+  }
+
+  async function handleFaqSubmit() {
+    if (!faqAnswer.trim()) return;
+    setFaqSaving(true);
+    try {
+      // Get current KB content
+      const kbRes = await fetch("/api/admin/knowledge-base", {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (!kbRes.ok) throw new Error("Failed to load KB");
+      const kbData = await kbRes.json();
+      const currentContent = kbData.content || "";
+
+      // Append new FAQ
+      const newEntry = `\n\nQ: ${faqQuestion}\nA: ${faqAnswer.trim()}`;
+      const updatedContent = currentContent + newEntry;
+
+      // Save and publish KB
+      const saveRes = await fetch("/api/admin/knowledge-base", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ content: updatedContent }),
+      });
+      if (!saveRes.ok) throw new Error("Failed to save KB");
+
+      // Resolve the flagged message
+      await fetch("/api/admin/resolve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ messageId: faqMessageId }),
+      });
+
+      // Update local state
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === faqMessageId ? { ...m, resolved: true } : m
+        )
+      );
+
+      setFaqSuccess(true);
+      setTimeout(() => setFaqModalOpen(false), 1500);
+    } catch {
+      // silently fail
+    } finally {
+      setFaqSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex gap-0 h-[calc(100vh-200px)] min-h-[500px]">
+      {/* Left panel: conversation list */}
+      <div className="w-[320px] flex-shrink-0 bg-gray-800 border border-gray-700 rounded-xl overflow-hidden flex flex-col">
+        {/* Search */}
+        <div className="p-3 border-b border-gray-700">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search conversations..."
+            className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E]"
+          />
+        </div>
+
+        {/* List */}
+        <div className="flex-1 overflow-y-auto">
+          {loading ? (
+            <p className="text-gray-500 text-sm p-4 text-center">Loading...</p>
+          ) : sessions.length === 0 ? (
+            <p className="text-gray-500 text-sm p-4 text-center">No conversations found.</p>
+          ) : (
+            sessions.map((session) => (
+              <button
+                key={session.id}
+                onClick={() => loadMessages(session)}
+                className={`w-full text-left px-4 py-3 border-b border-gray-700/50 transition hover:bg-gray-700/50 ${
+                  selectedSession?.id === session.id
+                    ? "bg-[#275B4E]/20 border-l-2 border-l-[#275B4E]"
+                    : ""
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm text-gray-200 line-clamp-2 flex-1">
+                    {session.title}
+                  </p>
+                  <span className="text-xs bg-gray-700 text-gray-300 px-1.5 py-0.5 rounded-full flex-shrink-0">
+                    {session.messageCount}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs text-gray-500">
+                    {session.lastMessageAt
+                      ? formatRelativeTime(session.lastMessageAt)
+                      : "Unknown"}
+                  </span>
+                  {session.userCity && session.userCity !== "unknown" && (
+                    <span className="text-xs text-gray-600">
+                      {session.userCity}
+                    </span>
+                  )}
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* Pagination */}
+        <div className="border-t border-gray-700 px-3 py-2 flex items-center justify-between">
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+            className="text-xs px-3 py-1.5 rounded-lg text-gray-300 bg-gray-700 hover:bg-gray-600 transition disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span className="text-xs text-gray-500">
+            {page}/{totalPages || 1} ({total})
+          </span>
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+            className="text-xs px-3 py-1.5 rounded-lg text-gray-300 bg-gray-700 hover:bg-gray-600 transition disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+
+      {/* Right panel: transcript */}
+      <div className="flex-1 bg-gray-800 border border-gray-700 rounded-xl ml-4 overflow-hidden flex flex-col">
+        {!selectedSession ? (
+          <div className="flex-1 flex items-center justify-center">
+            <p className="text-gray-500">Select a conversation to view the transcript</p>
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <div className="border-b border-gray-700 px-5 py-3">
+              <h3 className="text-gray-100 font-semibold">{selectedSession.title}</h3>
+              <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                {selectedSession.lastMessageAt && (
+                  <span>
+                    {new Date(selectedSession.lastMessageAt).toLocaleString()}
+                  </span>
+                )}
+                {selectedSession.userCity && selectedSession.userCity !== "unknown" && (
+                  <span>
+                    {selectedSession.userCity}, {selectedSession.userCountry}
+                  </span>
+                )}
+                <span>{selectedSession.messageCount} messages</span>
+              </div>
+            </div>
+
+            {/* Messages */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+              {loadingMessages ? (
+                <p className="text-gray-500 text-sm text-center py-8">Loading messages...</p>
+              ) : (
+                messages.map((msg) => (
+                  <div key={msg.id}>
+                    <div
+                      className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                          msg.role === "user"
+                            ? "bg-[#275B4E] text-white rounded-br-sm"
+                            : `text-gray-200 ${
+                                msg.flagged && !msg.resolved
+                                  ? "border-l-2 border-red-500 pl-3"
+                                  : ""
+                              }`
+                        }`}
+                      >
+                        <div className="whitespace-pre-wrap">{msg.content}</div>
+                      </div>
+                    </div>
+                    <div
+                      className={`flex items-center gap-2 mt-1 ${
+                        msg.role === "user" ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      <span className="text-xs text-gray-600">
+                        {msg.createdAt
+                          ? new Date(msg.createdAt).toLocaleTimeString()
+                          : ""}
+                      </span>
+                      {msg.role === "assistant" && msg.flagged && !msg.resolved && (
+                        <button
+                          onClick={() => openFaqModal(msg)}
+                          className="text-xs px-2 py-0.5 rounded border border-gray-600 text-gray-400 hover:text-gray-200 hover:border-gray-400 transition"
+                        >
+                          Add to FAQ
+                        </button>
+                      )}
+                      {msg.role === "assistant" && msg.flagged && msg.resolved && (
+                        <span className="text-xs text-gray-600">Resolved</span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* FAQ Modal */}
+      {faqModalOpen && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+          <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 max-w-lg w-full mx-4">
+            {faqSuccess ? (
+              <div className="text-center py-8">
+                <div className="text-green-400 text-lg font-semibold mb-2">
+                  Added to Knowledge Base
+                </div>
+                <p className="text-gray-400 text-sm">
+                  The FAQ has been published and the question has been resolved.
+                </p>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-lg font-semibold text-gray-100 mb-4">
+                  Add to FAQ
+                </h3>
+                <div className="mb-4">
+                  <label className="text-sm text-gray-400 mb-1 block">
+                    User&apos;s Question
+                  </label>
+                  <div className="bg-gray-900 rounded-lg px-3 py-2 text-sm text-gray-300">
+                    {faqQuestion || "No question found"}
+                  </div>
+                </div>
+                <div className="mb-5">
+                  <label className="text-sm text-gray-400 mb-1 block">
+                    Answer
+                  </label>
+                  <textarea
+                    value={faqAnswer}
+                    onChange={(e) => setFaqAnswer(e.target.value)}
+                    placeholder="Type the answer..."
+                    rows={4}
+                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => setFaqModalOpen(false)}
+                    className="px-4 py-2 rounded-lg text-gray-300 text-sm hover:bg-gray-700 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleFaqSubmit}
+                    disabled={faqSaving || !faqAnswer.trim()}
+                    className="px-4 py-2 rounded-lg text-white text-sm font-medium transition disabled:opacity-50"
+                    style={{ background: ACCENT }}
+                  >
+                    {faqSaving ? "Publishing..." : "Add & Publish"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
