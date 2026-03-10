@@ -328,13 +328,13 @@ export function createWidget(config: WidgetConfig): void {
     );
     return linked.split("\n").map((line) => {
       if (/^\d+\.\s/.test(line)) {
-        return `<span style="display:inline-block;padding-left:18px;text-indent:-18px">${line}</span>`;
+        return `<span style="display:inline-block;padding-left:20px;text-indent:-20px">${line}</span>`;
       }
       if (/^- /.test(line)) {
-        return `<span style="display:inline-block;padding-left:12px;text-indent:-12px">${line}</span>`;
+        return `<span style="display:inline-block;padding-left:14px;text-indent:-14px">${line}</span>`;
       }
       if (/^\s{2,}/.test(line)) {
-        return `<span style="display:inline-block;padding-left:18px">${line.trimStart()}</span>`;
+        return `<span style="display:inline-block;padding-left:20px">${line.trimStart()}</span>`;
       }
       return line;
     }).join("<br>");

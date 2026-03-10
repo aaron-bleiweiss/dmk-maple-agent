@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 const ACCENT = "#275B4E";
 
@@ -25,6 +25,7 @@ const TAG_COLORS: Record<string, string> = {
   "potential-lead": "bg-green-500/20 text-green-300 border-green-500/30",
   "support-request": "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
   "complaint": "bg-red-500/20 text-red-300 border-red-500/30",
+  "general-inquiry": "bg-blue-500/20 text-blue-300 border-blue-500/30",
   "product-inquiry": "bg-gray-600/30 text-gray-300 border-gray-500/30",
   "treatment-inquiry": "bg-gray-600/30 text-gray-300 border-gray-500/30",
   "clinic-search": "bg-gray-600/30 text-gray-300 border-gray-500/30",
@@ -41,6 +42,7 @@ const ALL_TAGS = [
   "certification-inquiry",
   "pricing-question",
   "complaint",
+  "general-inquiry",
 ];
 
 function exportInquiriesCSV(inquiries: Inquiry[]) {
@@ -66,6 +68,21 @@ export default function InquiriesManager({ idToken }: { idToken: string }) {
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [expandedNotes, setExpandedNotes] = useState<string | null>(null);
   const [editingNotes, setEditingNotes] = useState<string>("");
+  const [editingTagsId, setEditingTagsId] = useState<string | null>(null);
+  const tagDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close tag dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (tagDropdownRef.current && !tagDropdownRef.current.contains(e.target as Node)) {
+        setEditingTagsId(null);
+      }
+    }
+    if (editingTagsId) {
+      document.addEventListener("mousedown", handleClick);
+      return () => document.removeEventListener("mousedown", handleClick);
+    }
+  }, [editingTagsId]);
 
   const fetchInquiries = useCallback(async () => {
     try {
@@ -92,7 +109,7 @@ export default function InquiriesManager({ idToken }: { idToken: string }) {
     fetchInquiries();
   }, [fetchInquiries]);
 
-  async function updateInquiry(inquiryId: string, updates: { status?: string; notes?: string }) {
+  async function updateInquiry(inquiryId: string, updates: { status?: string; notes?: string; tags?: string[] }) {
     try {
       const res = await fetch("/api/admin/inquiries/update", {
         method: "POST",
@@ -101,12 +118,29 @@ export default function InquiriesManager({ idToken }: { idToken: string }) {
       });
       if (res.ok) {
         setInquiries((prev) =>
-          prev.map((i) => (i.id === inquiryId ? { ...i, ...updates } : i))
+          prev.map((i) => {
+            if (i.id !== inquiryId) return i;
+            const updated = { ...i };
+            if (updates.status) updated.status = updates.status;
+            if (updates.notes !== undefined) updated.notes = updates.notes;
+            if (updates.tags) updated.autoTags = updates.tags;
+            return updated;
+          })
         );
       }
     } catch {
       // silently fail
     }
+  }
+
+  function toggleTag(inquiryId: string, tag: string) {
+    const inquiry = inquiries.find((i) => i.id === inquiryId);
+    if (!inquiry) return;
+    const current = inquiry.autoTags || [];
+    const updated = current.includes(tag)
+      ? current.filter((t) => t !== tag)
+      : [...current, tag];
+    updateInquiry(inquiryId, { tags: updated });
   }
 
   const stats = {
@@ -210,17 +244,47 @@ export default function InquiriesManager({ idToken }: { idToken: string }) {
                     <td className="py-3 px-4 text-gray-400 max-w-[200px] truncate">
                       {inquiry.message || "—"}
                     </td>
-                    <td className="py-3 px-4">
-                      <div className="flex flex-wrap gap-1">
-                        {(inquiry.autoTags || []).map((tag) => (
-                          <span
-                            key={tag}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${TAG_COLORS[tag] || "bg-gray-600/30 text-gray-300 border-gray-500/30"}`}
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
+                    <td className="py-3 px-4 relative">
+                      <button
+                        onClick={() => setEditingTagsId(editingTagsId === inquiry.id ? null : inquiry.id)}
+                        className="flex flex-wrap gap-1 cursor-pointer hover:opacity-80 transition min-w-[60px]"
+                      >
+                        {(inquiry.autoTags || []).length > 0 ? (
+                          (inquiry.autoTags || []).map((tag) => (
+                            <span
+                              key={tag}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${TAG_COLORS[tag] || "bg-gray-600/30 text-gray-300 border-gray-500/30"}`}
+                            >
+                              {tag}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[10px] text-gray-500">+ Add tags</span>
+                        )}
+                      </button>
+                      {editingTagsId === inquiry.id && (
+                        <div
+                          ref={tagDropdownRef}
+                          className="absolute z-20 top-full left-4 mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl p-2 w-52"
+                        >
+                          {ALL_TAGS.map((tag) => (
+                            <label
+                              key={tag}
+                              className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-gray-700/50 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={(inquiry.autoTags || []).includes(tag)}
+                                onChange={() => toggleTag(inquiry.id, tag)}
+                                className="rounded border-gray-500 text-[#275B4E] focus:ring-[#275B4E] bg-gray-700"
+                              />
+                              <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded border ${TAG_COLORS[tag] || "bg-gray-600/30 text-gray-300 border-gray-500/30"}`}>
+                                {tag}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-gray-400 whitespace-nowrap">
                       {inquiry.createdAt ? new Date(inquiry.createdAt).toLocaleDateString() : "—"}

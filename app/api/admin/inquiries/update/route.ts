@@ -10,16 +10,17 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { inquiryId, status, notes } = body;
+    const { inquiryId, status, notes, tags } = body;
 
     if (!inquiryId) {
       return Response.json({ error: "inquiryId is required" }, { status: 400 });
     }
 
     const db = getDb();
-    const updates: Record<string, string> = {};
+    const updates: Record<string, unknown> = {};
     if (status) updates.status = status;
     if (notes !== undefined) updates.notes = notes;
+    if (tags !== undefined) updates.autoTags = tags;
     updates.updatedAt = new Date().toISOString();
     updates.updatedBy = admin.email;
 

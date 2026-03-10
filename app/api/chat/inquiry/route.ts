@@ -22,13 +22,13 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getDb();
+    const trimmedMessage = message?.trim() || "";
 
     // Get last 5 messages from session for context and auto-tagging
     let conversationContext = "";
     let conversationMessages: string[] = [];
     if (sessionId) {
       try {
-        console.log("[inquiry] Fetching messages for sessionId:", sessionId);
         const messagesSnap = await db
           .collection("chat_messages")
           .where("sessionId", "==", sessionId)
@@ -36,7 +36,6 @@ export async function POST(request: NextRequest) {
           .limit(5)
           .get();
 
-        console.log("[inquiry] Messages found:", messagesSnap.docs.length);
         const msgs = messagesSnap.docs
           .map((doc) => {
             const data = doc.data();
@@ -46,17 +45,15 @@ export async function POST(request: NextRequest) {
 
         conversationContext = msgs.join("\n\n");
         conversationMessages = msgs;
-      } catch (err) {
-        console.error("[inquiry] Failed to fetch messages:", err);
+      } catch {
+        // silently fail context fetch
       }
-    } else {
-      console.log("[inquiry] No sessionId provided, skipping message fetch");
     }
 
     const docRef = await db.collection("inquiries").add({
       name: name?.trim() || "",
       email: email.toLowerCase().trim(),
-      message: message?.trim() || "",
+      message: trimmedMessage,
       sessionId: sessionId || "",
       source: source || "widget",
       type: "inquiry",
@@ -69,7 +66,12 @@ export async function POST(request: NextRequest) {
 
     // Fire-and-forget auto-tagging
     if (conversationMessages.length > 0) {
-      autoTagInquiry(docRef.id, conversationMessages).catch(() => {});
+      autoTagInquiry(docRef.id, `Based on this conversation, classify the user's intent.\n\nConversation:\n${conversationMessages.join("\n")}`).catch(() => {});
+    } else if (trimmedMessage) {
+      autoTagInquiry(docRef.id, `Based on this inquiry, classify the user's intent.\n\nInquiry:\n${trimmedMessage}`).catch(() => {});
+    } else {
+      // No conversation or message — default tag
+      db.collection("inquiries").doc(docRef.id).update({ autoTags: ["general-inquiry"] }).catch(() => {});
     }
 
     return Response.json({ success: true }, { headers: corsHeaders });
@@ -82,10 +84,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function autoTagInquiry(docId: string, messages: string[]) {
-  const prompt = `Conversation:\n${messages.join("\n")}`;
-  console.log("[inquiry] Auto-tagging docId:", docId);
-  console.log("[inquiry] Tagging prompt:", prompt);
+async function autoTagInquiry(docId: string, context: string) {
   try {
     const openai = getOpenAIClient();
     const response = await openai.chat.completions.create({
@@ -93,14 +92,14 @@ async function autoTagInquiry(docId: string, messages: string[]) {
       messages: [
         {
           role: "system",
-          content: `Based on this conversation, classify the user's intent. Return ONLY a JSON array of applicable tags from this list:
+          content: `Classify the user's intent. Return ONLY a JSON array of applicable tags from this list:
 ["potential-lead", "support-request", "product-inquiry", "treatment-inquiry", "clinic-search", "certification-inquiry", "pricing-question", "complaint"]
 
 Return only the JSON array, nothing else.`,
         },
         {
           role: "user",
-          content: prompt,
+          content: context,
         },
       ],
       temperature: 0,
@@ -108,14 +107,12 @@ Return only the JSON array, nothing else.`,
     });
 
     const content = response.choices[0]?.message?.content?.trim() || "[]";
-    console.log("[inquiry] GPT response:", content);
     const tags = JSON.parse(content);
     if (Array.isArray(tags)) {
       const db = getDb();
       await db.collection("inquiries").doc(docId).update({ autoTags: tags });
-      console.log("[inquiry] Tags saved:", tags);
     }
-  } catch (err) {
-    console.error("[inquiry] Auto-tagging failed:", err);
+  } catch {
+    // silently fail auto-tagging
   }
 }
