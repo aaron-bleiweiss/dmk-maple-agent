@@ -2,6 +2,8 @@ import React from "react";
 
 export function stripMarkdown(text: string): string {
   return text
+    .replace(/\[NO_ANSWER\]\s*/g, "")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$2")
     .replace(/^#{1,3}\s+/gm, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/__(.+?)__/g, "$1")

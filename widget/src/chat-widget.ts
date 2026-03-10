@@ -306,6 +306,8 @@ export function createWidget(config: WidgetConfig): void {
   // --- Message helpers ---
   function stripMarkdown(text: string): string {
     return text
+      .replace(/\[NO_ANSWER\]\s*/g, "")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$2")
       .replace(/^#{1,3}\s+/gm, "")
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/__(.+?)__/g, "$1")
@@ -325,11 +327,14 @@ export function createWidget(config: WidgetConfig): void {
       (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
     return linked.split("\n").map((line) => {
-      if (/^(\d+\.\s|- )/.test(line)) {
-        return `<span style="display:inline-block;padding-left:24px;text-indent:-24px">${line}</span>`;
+      if (/^\d+\.\s/.test(line)) {
+        return `<span style="display:inline-block;padding-left:18px;text-indent:-18px">${line}</span>`;
+      }
+      if (/^- /.test(line)) {
+        return `<span style="display:inline-block;padding-left:12px;text-indent:-12px">${line}</span>`;
       }
       if (/^\s{2,}/.test(line)) {
-        return `<span style="display:inline-block;padding-left:24px">${line.trimStart()}</span>`;
+        return `<span style="display:inline-block;padding-left:18px">${line.trimStart()}</span>`;
       }
       return line;
     }).join("<br>");
