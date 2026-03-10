@@ -49,9 +49,19 @@ export function getStyles(accentColor: string): string {
       justify-content: space-between;
       flex-shrink: 0;
     }
+    .dmk-chat-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
     .dmk-chat-header-title {
       font-weight: 600;
       font-size: 15px;
+    }
+    .dmk-chat-header-status {
+      font-size: 10px;
+      color: rgba(255,255,255,0.6);
+      font-weight: 400;
     }
     .dmk-chat-header-actions {
       display: flex;
@@ -390,6 +400,28 @@ export function getStyles(accentColor: string): string {
     .dmk-chat-rating-down:hover {
       color: #ef4444;
       background: rgba(239,68,68,0.1);
+    }
+
+    /* Lead capture */
+    .dmk-chat-lead-capture {
+      align-self: flex-start;
+      background: #f8f9fa;
+      border: 1px solid #e5e5e5;
+      border-radius: 12px;
+      padding: 12px;
+      max-width: 90%;
+    }
+
+    /* Handoff form */
+    .dmk-chat-handoff-form {
+      border-top: 1px solid #e5e5e5;
+      background: #fafafa;
+      flex-shrink: 0;
+    }
+
+    /* Announcement banner */
+    .dmk-chat-announcement-banner {
+      flex-shrink: 0;
     }
 
     @media (max-width: 420px) {

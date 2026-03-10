@@ -148,6 +148,46 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
   // Live visitors
   const [activeVisitors, setActiveVisitors] = useState<number>(0);
 
+  // Business hours state
+  const [bhEnabled, setBhEnabled] = useState(false);
+  const [bhTimezone, setBhTimezone] = useState("America/Los_Angeles");
+  const [bhSchedule, setBhSchedule] = useState<Record<string, { open?: string; close?: string; enabled: boolean }>>({
+    monday: { open: "09:00", close: "17:00", enabled: true },
+    tuesday: { open: "09:00", close: "17:00", enabled: true },
+    wednesday: { open: "09:00", close: "17:00", enabled: true },
+    thursday: { open: "09:00", close: "17:00", enabled: true },
+    friday: { open: "09:00", close: "17:00", enabled: true },
+    saturday: { enabled: false },
+    sunday: { enabled: false },
+  });
+  const [bhMessage, setBhMessage] = useState("");
+  const [bhSaving, setBhSaving] = useState(false);
+  const [bhLoading, setBhLoading] = useState(true);
+
+  // Announcement state
+  const [annEnabled, setAnnEnabled] = useState(false);
+  const [annText, setAnnText] = useState("");
+  const [annStyle, setAnnStyle] = useState<"info" | "warning" | "success">("info");
+  const [annSaving, setAnnSaving] = useState(false);
+  const [annLoading, setAnnLoading] = useState(true);
+
+  // Handoff requests state
+  interface HandoffRequest {
+    id: string;
+    name: string;
+    email: string;
+    message: string;
+    conversationContext: string;
+    createdAt: string | null;
+    status: string;
+    assignedTo: string;
+    notes: string;
+  }
+  const [handoffs, setHandoffs] = useState<HandoffRequest[]>([]);
+  const [handoffsLoading, setHandoffsLoading] = useState(true);
+  const [expandedHandoff, setExpandedHandoff] = useState<string | null>(null);
+  const [handoffNotes, setHandoffNotes] = useState("");
+
   async function handleResolve(messageId: string) {
     setResolving(messageId);
     try {
@@ -276,6 +316,89 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
       .catch(() => {})
       .finally(() => setSqLoading(false));
   }, [idToken]);
+
+  // Load business hours
+  useEffect(() => {
+    fetch("/api/admin/business-hours", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          setBhEnabled(data.enabled || false);
+          setBhTimezone(data.timezone || "America/Los_Angeles");
+          if (data.schedule) setBhSchedule(data.schedule);
+          setBhMessage(data.afterHoursMessage || "");
+        }
+      })
+      .catch(() => {})
+      .finally(() => setBhLoading(false));
+  }, [idToken]);
+
+  // Load announcement
+  useEffect(() => {
+    fetch("/api/admin/announcement", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          setAnnEnabled(data.enabled || false);
+          setAnnText(data.text || "");
+          setAnnStyle(data.style || "info");
+        }
+      })
+      .catch(() => {})
+      .finally(() => setAnnLoading(false));
+  }, [idToken]);
+
+  // Load handoff requests
+  useEffect(() => {
+    fetch("/api/admin/handoffs", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : { handoffs: [] }))
+      .then((data) => setHandoffs(data.handoffs || []))
+      .catch(() => {})
+      .finally(() => setHandoffsLoading(false));
+  }, [idToken]);
+
+  async function saveBusinessHours() {
+    setBhSaving(true);
+    try {
+      await fetch("/api/admin/business-hours", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ enabled: bhEnabled, timezone: bhTimezone, schedule: bhSchedule, afterHoursMessage: bhMessage }),
+      });
+    } catch { /* silently fail */ }
+    finally { setBhSaving(false); }
+  }
+
+  async function saveAnnouncement() {
+    setAnnSaving(true);
+    try {
+      await fetch("/api/admin/announcement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ enabled: annEnabled, text: annText, style: annStyle }),
+      });
+    } catch { /* silently fail */ }
+    finally { setAnnSaving(false); }
+  }
+
+  async function updateHandoff(handoffId: string, updates: { status?: string; assignedTo?: string; notes?: string }) {
+    try {
+      const res = await fetch("/api/admin/handoffs/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ handoffId, ...updates }),
+      });
+      if (res.ok) {
+        setHandoffs((prev) => prev.map((h) => (h.id === handoffId ? { ...h, ...updates } : h)));
+      }
+    } catch { /* silently fail */ }
+  }
 
   async function saveSuggestedQuestions() {
     setSqSaving(true);
@@ -559,6 +682,287 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
                 {q}
               </span>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* Business Hours */}
+      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-100">Business Hours</h3>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <span className="text-sm text-gray-400">{bhEnabled ? "Enabled" : "Disabled"}</span>
+            <button
+              onClick={() => setBhEnabled(!bhEnabled)}
+              className={`relative w-10 h-5 rounded-full transition ${bhEnabled ? "bg-[#275B4E]" : "bg-gray-600"}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${bhEnabled ? "translate-x-5" : ""}`} />
+            </button>
+          </label>
+        </div>
+        {bhLoading ? (
+          <p className="text-gray-500 text-sm">Loading...</p>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm text-gray-400 mb-1 block">Timezone</label>
+              <select
+                value={bhTimezone}
+                onChange={(e) => setBhTimezone(e.target.value)}
+                className="bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-[#275B4E] w-full max-w-xs"
+              >
+                <option value="America/New_York">Eastern (ET)</option>
+                <option value="America/Chicago">Central (CT)</option>
+                <option value="America/Denver">Mountain (MT)</option>
+                <option value="America/Los_Angeles">Pacific (PT)</option>
+                <option value="America/Anchorage">Alaska (AKT)</option>
+                <option value="Pacific/Honolulu">Hawaii (HT)</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map((day) => (
+                <div key={day} className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 w-28 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={bhSchedule[day]?.enabled || false}
+                      onChange={(e) => setBhSchedule((prev) => ({ ...prev, [day]: { ...prev[day], enabled: e.target.checked } }))}
+                      className="accent-[#275B4E] w-4 h-4"
+                    />
+                    <span className="text-sm text-gray-300 capitalize">{day}</span>
+                  </label>
+                  {bhSchedule[day]?.enabled && (
+                    <>
+                      <input
+                        type="time"
+                        value={bhSchedule[day]?.open || "09:00"}
+                        onChange={(e) => setBhSchedule((prev) => ({ ...prev, [day]: { ...prev[day], open: e.target.value } }))}
+                        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-xs text-gray-200"
+                      />
+                      <span className="text-gray-500 text-xs">to</span>
+                      <input
+                        type="time"
+                        value={bhSchedule[day]?.close || "17:00"}
+                        onChange={(e) => setBhSchedule((prev) => ({ ...prev, [day]: { ...prev[day], close: e.target.value } }))}
+                        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-xs text-gray-200"
+                      />
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div>
+              <label className="text-sm text-gray-400 mb-1 block">After-hours message</label>
+              <textarea
+                value={bhMessage}
+                onChange={(e) => setBhMessage(e.target.value)}
+                rows={3}
+                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
+                placeholder="Message shown outside business hours..."
+              />
+            </div>
+            <button
+              onClick={saveBusinessHours}
+              disabled={bhSaving}
+              className="text-sm px-4 py-1.5 rounded-lg font-medium text-white transition disabled:opacity-50"
+              style={{ background: ACCENT }}
+            >
+              {bhSaving ? "Saving..." : "Save Business Hours"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Announcement */}
+      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-100">Announcement</h3>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <span className="text-sm text-gray-400">{annEnabled ? "Enabled" : "Disabled"}</span>
+            <button
+              onClick={() => setAnnEnabled(!annEnabled)}
+              className={`relative w-10 h-5 rounded-full transition ${annEnabled ? "bg-[#275B4E]" : "bg-gray-600"}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${annEnabled ? "translate-x-5" : ""}`} />
+            </button>
+          </label>
+        </div>
+        {annLoading ? (
+          <p className="text-gray-500 text-sm">Loading...</p>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm text-gray-400 mb-1 block">Message</label>
+              <input
+                type="text"
+                value={annText}
+                onChange={(e) => setAnnText(e.target.value)}
+                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E]"
+                placeholder="Announcement message..."
+              />
+            </div>
+            <div>
+              <label className="text-sm text-gray-400 mb-2 block">Style</label>
+              <div className="flex gap-2">
+                {(["info", "warning", "success"] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setAnnStyle(s)}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition border ${
+                      annStyle === s
+                        ? s === "info" ? "bg-blue-500/20 border-blue-500 text-blue-300"
+                          : s === "warning" ? "bg-yellow-500/20 border-yellow-500 text-yellow-300"
+                          : "bg-green-500/20 border-green-500 text-green-300"
+                        : "border-gray-600 text-gray-400 hover:text-gray-200"
+                    }`}
+                  >
+                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {annText && (
+              <div>
+                <label className="text-sm text-gray-400 mb-1 block">Preview</label>
+                <div className={`px-4 py-2.5 rounded-lg text-sm ${
+                  annStyle === "info" ? "bg-blue-500/10 text-blue-200 border border-blue-500/30"
+                    : annStyle === "warning" ? "bg-yellow-500/10 text-yellow-200 border border-yellow-500/30"
+                    : "bg-green-500/10 text-green-200 border border-green-500/30"
+                }`}>
+                  {annText}
+                </div>
+              </div>
+            )}
+            <button
+              onClick={saveAnnouncement}
+              disabled={annSaving}
+              className="text-sm px-4 py-1.5 rounded-lg font-medium text-white transition disabled:opacity-50"
+              style={{ background: ACCENT }}
+            >
+              {annSaving ? "Saving..." : "Save Announcement"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Handoff Requests */}
+      <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <h3 className="text-lg font-semibold text-gray-100">Handoff Requests</h3>
+            {handoffs.filter((h) => h.status === "pending").length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs font-medium">
+                {handoffs.filter((h) => h.status === "pending").length} pending
+              </span>
+            )}
+          </div>
+        </div>
+        {handoffsLoading ? (
+          <p className="text-gray-500 text-sm">Loading...</p>
+        ) : handoffs.length === 0 ? (
+          <p className="text-gray-500">No handoff requests yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-700">
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Name</th>
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Email</th>
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Message</th>
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Date</th>
+                  <th className="text-left py-2 pr-4 text-gray-400 font-medium">Status</th>
+                  <th className="py-2 w-24" />
+                </tr>
+              </thead>
+              <tbody>
+                {handoffs.map((h) => (
+                  <tr key={h.id} className="border-b border-gray-700/50 last:border-0">
+                    <td className="py-2.5 pr-4 text-gray-200">{h.name}</td>
+                    <td className="py-2.5 pr-4 text-gray-300">{h.email}</td>
+                    <td className="py-2.5 pr-4 text-gray-400 max-w-[200px] truncate">{h.message || "—"}</td>
+                    <td className="py-2.5 pr-4 text-gray-400 whitespace-nowrap">
+                      {h.createdAt ? new Date(h.createdAt).toLocaleDateString() : "—"}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <select
+                        value={h.status}
+                        onChange={(e) => updateHandoff(h.id, { status: e.target.value })}
+                        className="bg-gray-700 border border-gray-600 rounded-lg px-2 py-1 text-xs text-gray-200 focus:outline-none focus:ring-1 focus:ring-[#275B4E]"
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                      </select>
+                    </td>
+                    <td className="py-2.5 text-center">
+                      <button
+                        onClick={() => {
+                          if (expandedHandoff === h.id) {
+                            setExpandedHandoff(null);
+                          } else {
+                            setExpandedHandoff(h.id);
+                            setHandoffNotes(h.notes || "");
+                          }
+                        }}
+                        className="text-xs px-2 py-1 rounded border border-gray-600 text-gray-400 hover:text-gray-200 hover:border-gray-400 transition"
+                      >
+                        Details
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {expandedHandoff && (() => {
+              const h = handoffs.find((x) => x.id === expandedHandoff);
+              if (!h) return null;
+              return (
+                <div className="mt-3 p-4 bg-gray-900 rounded-lg space-y-3">
+                  {h.conversationContext && (
+                    <div>
+                      <p className="text-xs text-gray-500 mb-1">Conversation Context</p>
+                      <pre className="text-xs text-gray-400 whitespace-pre-wrap">{h.conversationContext}</pre>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-xs text-gray-500 mb-1">Notes</p>
+                    <textarea
+                      value={handoffNotes}
+                      onChange={(e) => setHandoffNotes(e.target.value)}
+                      rows={2}
+                      className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E] resize-none"
+                      placeholder="Add notes..."
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        updateHandoff(expandedHandoff, { notes: handoffNotes });
+                        setExpandedHandoff(null);
+                      }}
+                      className="text-sm px-3 py-1 rounded-lg font-medium text-white transition"
+                      style={{ background: ACCENT }}
+                    >
+                      Save
+                    </button>
+                    {h.status === "pending" && (
+                      <button
+                        onClick={() => updateHandoff(h.id, { status: "in-progress", assignedTo: "self" })}
+                        className="text-sm px-3 py-1 rounded-lg font-medium border border-gray-600 text-gray-300 hover:border-gray-400 transition"
+                      >
+                        Assign to Self
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setExpandedHandoff(null)}
+                      className="text-sm px-3 py-1 rounded-lg font-medium text-gray-400 hover:text-gray-200 transition"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

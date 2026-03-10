@@ -69,6 +69,7 @@ const newChatIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
 const expandIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/></svg>`;
 const chevronDownIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>`;
 const closeIcon = "\u00D7";
+const personIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
 
 export function createWidget(config: WidgetConfig): void {
   const { apiBase, accentColor, position, greeting, title } = config;
@@ -100,6 +101,10 @@ export function createWidget(config: WidgetConfig): void {
   let ratingShown = false;
   let hasRated = false;
   let suggestedQuestionsShown = false;
+  let leadCaptureShown = false;
+  let leadSubmitted = false;
+  let isOutsideHours = false;
+  let handoffFormOpen = false;
 
   // Create FAB
   const fab = document.createElement("button");
@@ -115,13 +120,18 @@ export function createWidget(config: WidgetConfig): void {
   panel.setAttribute("style", `${panelPos} display: none;`);
   panel.innerHTML = `
     <div class="dmk-chat-header">
-      <span class="dmk-chat-header-title">${title}</span>
+      <div class="dmk-chat-header-left">
+        <span class="dmk-chat-header-title">${title}</span>
+        <span class="dmk-chat-header-status" style="display:none;"></span>
+      </div>
       <div class="dmk-chat-header-actions">
+        <button class="dmk-chat-btn-handoff" aria-label="Talk to a person" title="Talk to a person" style="font-size:12px;display:flex;align-items:center;gap:3px;">${personIcon}</button>
         <button class="dmk-chat-btn-new" aria-label="New chat" title="New chat">${newChatIcon}</button>
         <button class="dmk-chat-btn-expand" aria-label="Open full page" title="Open full page">${expandIcon}</button>
         <button class="dmk-chat-close" aria-label="Close chat" title="Close">${closeIcon}</button>
       </div>
     </div>
+    <div class="dmk-chat-announcement-banner" style="display:none;"></div>
     <div class="dmk-chat-tabs">
       <button class="dmk-chat-tab dmk-chat-tab-active" data-tab="chat">Chat</button>
       <button class="dmk-chat-tab" data-tab="history">History</button>
@@ -129,6 +139,19 @@ export function createWidget(config: WidgetConfig): void {
     <div class="dmk-chat-view dmk-chat-view-chat">
       <div class="dmk-chat-messages"></div>
       <button class="dmk-chat-scroll-bottom" style="display:none;" aria-label="Scroll to bottom">${chevronDownIcon}</button>
+      <div class="dmk-chat-handoff-form" style="display:none;">
+        <div style="padding:16px;display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:14px;font-weight:600;color:#1a1a1a;">Talk to a Person</div>
+          <input class="dmk-handoff-name" type="text" placeholder="Your name *" style="padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;outline:none;" />
+          <input class="dmk-handoff-email" type="email" placeholder="Your email *" style="padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;outline:none;" />
+          <textarea class="dmk-handoff-message" placeholder="How can we help? (optional)" rows="2" style="padding:8px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:inherit;outline:none;resize:none;"></textarea>
+          <div style="display:flex;gap:8px;">
+            <button class="dmk-handoff-submit" style="flex:1;padding:8px;border:none;border-radius:8px;background:${accentColor};color:#fff;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;">Submit</button>
+            <button class="dmk-handoff-cancel" style="padding:8px 16px;border:1px solid #ddd;border-radius:8px;background:none;font-size:13px;cursor:pointer;font-family:inherit;color:#666;">Cancel</button>
+          </div>
+          <div class="dmk-handoff-result" style="display:none;font-size:12px;color:#22c55e;text-align:center;"></div>
+        </div>
+      </div>
       <div class="dmk-chat-input-area">
         <textarea class="dmk-chat-textarea" placeholder="Type a message..." rows="1"></textarea>
         <button class="dmk-chat-send" aria-label="Send message">${sendIcon}</button>
@@ -147,12 +170,58 @@ export function createWidget(config: WidgetConfig): void {
   const closeBtn = panel.querySelector(".dmk-chat-close") as HTMLButtonElement;
   const newChatBtn = panel.querySelector(".dmk-chat-btn-new") as HTMLButtonElement;
   const expandBtn = panel.querySelector(".dmk-chat-btn-expand") as HTMLButtonElement;
+  const handoffBtn = panel.querySelector(".dmk-chat-btn-handoff") as HTMLButtonElement;
   const tabChat = panel.querySelector('[data-tab="chat"]') as HTMLElement;
   const tabHistory = panel.querySelector('[data-tab="history"]') as HTMLElement;
   const viewChat = panel.querySelector(".dmk-chat-view-chat") as HTMLElement;
   const viewHistory = panel.querySelector(".dmk-chat-view-history") as HTMLElement;
   const historyList = panel.querySelector(".dmk-chat-history-list") as HTMLElement;
   const scrollBottomBtn = panel.querySelector(".dmk-chat-scroll-bottom") as HTMLElement;
+  const announcementBanner = panel.querySelector(".dmk-chat-announcement-banner") as HTMLElement;
+  const headerStatus = panel.querySelector(".dmk-chat-header-status") as HTMLElement;
+  const handoffForm = panel.querySelector(".dmk-chat-handoff-form") as HTMLElement;
+  const handoffSubmitBtn = panel.querySelector(".dmk-handoff-submit") as HTMLButtonElement;
+  const handoffCancelBtn = panel.querySelector(".dmk-handoff-cancel") as HTMLButtonElement;
+  const handoffResult = panel.querySelector(".dmk-handoff-result") as HTMLElement;
+
+  // --- Fetch business hours ---
+  async function checkBusinessHours() {
+    try {
+      const res = await fetch(`${apiBase}/api/chat/business-hours`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.enabled && !data.isOpen) {
+        isOutsideHours = true;
+        headerStatus.textContent = "Outside business hours";
+        headerStatus.style.display = "inline";
+        if (data.message) {
+          return data.message;
+        }
+      }
+    } catch { /* silently fail */ }
+    return null;
+  }
+
+  // --- Fetch announcement ---
+  async function checkAnnouncement() {
+    try {
+      const res = await fetch(`${apiBase}/api/chat/announcement`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.enabled && data.text) {
+        const styleMap: Record<string, string> = {
+          info: "background:#eff6ff;color:#1e40af;border-bottom:1px solid #bfdbfe;",
+          warning: "background:#fefce8;color:#854d0e;border-bottom:1px solid #fde68a;",
+          success: "background:#f0fdf4;color:#166534;border-bottom:1px solid #bbf7d0;",
+        };
+        announcementBanner.setAttribute("style", `display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-size:12px;flex-shrink:0;${styleMap[data.style] || styleMap.info}`);
+        announcementBanner.innerHTML = `<span>${escapeHtml(data.text)}</span><button class="dmk-ann-dismiss" style="background:none;border:none;cursor:pointer;opacity:0.6;font-size:14px;padding:0 0 0 8px;color:inherit;">${closeIcon}</button>`;
+        announcementBanner.querySelector(".dmk-ann-dismiss")?.addEventListener("click", () => {
+          announcementBanner.style.display = "none";
+        });
+      }
+    } catch { /* silently fail */ }
+  }
 
   // --- Scroll management ---
   messagesContainer.addEventListener("scroll", () => {
@@ -246,7 +315,6 @@ export function createWidget(config: WidgetConfig): void {
 
   function linkifyText(text: string): string {
     const stripped = stripMarkdown(text);
-    // Escape HTML first, then convert URLs to links, then add line breaks
     const escaped = stripped
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -256,7 +324,6 @@ export function createWidget(config: WidgetConfig): void {
       /https?:\/\/[^\s<>&"')\]]+[^\s<>&"')\].,!?]/g,
       (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
-    // Convert newlines to <br>, with hanging indent for list lines
     return linked.split("\n").map((line) => {
       if (/^(\d+\.\s|- )/.test(line)) {
         return `<span style="display:inline-block;padding-left:12px;text-indent:-12px">${line}</span>`;
@@ -302,11 +369,12 @@ export function createWidget(config: WidgetConfig): void {
     scrollToBottom();
   }
 
-  function showGreeting() {
-    if (greeting && messagesContainer.children.length === 0) {
+  function showGreeting(customMessage?: string) {
+    const text = customMessage || greeting;
+    if (text && messagesContainer.children.length === 0) {
       const greetEl = document.createElement("div");
       greetEl.className = "dmk-chat-greeting";
-      greetEl.textContent = greeting;
+      greetEl.textContent = text;
       messagesContainer.appendChild(greetEl);
     }
   }
@@ -376,12 +444,116 @@ export function createWidget(config: WidgetConfig): void {
       } catch {
         // silently fail
       }
-      setTimeout(() => container.remove(), 3000);
+      setTimeout(() => {
+        container.remove();
+        // Show lead capture after rating
+        showLeadCapture();
+      }, 3000);
     };
 
     container.querySelector(".dmk-chat-rating-up")?.addEventListener("click", () => submitRating("positive"));
     container.querySelector(".dmk-chat-rating-down")?.addEventListener("click", () => submitRating("negative"));
   }
+
+  // --- Lead capture ---
+  function showLeadCapture() {
+    if (leadCaptureShown || leadSubmitted) return;
+    leadCaptureShown = true;
+
+    const container = document.createElement("div");
+    container.className = "dmk-chat-lead-capture";
+    container.innerHTML = `
+      <div style="font-size:12px;color:#666;margin-bottom:8px;">Want a DMK specialist to follow up? Leave your email and we will be in touch.</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <input class="dmk-lead-email" type="email" placeholder="Your email *" style="padding:6px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;font-family:inherit;outline:none;" />
+        <input class="dmk-lead-name" type="text" placeholder="Your name (optional)" style="padding:6px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;font-family:inherit;outline:none;" />
+        <button class="dmk-lead-submit" style="padding:6px 12px;border:none;border-radius:8px;background:${accentColor};color:#fff;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;">Submit</button>
+      </div>
+    `;
+    messagesContainer.appendChild(container);
+    scrollToBottom();
+
+    container.querySelector(".dmk-lead-submit")?.addEventListener("click", async () => {
+      const emailInput = container.querySelector(".dmk-lead-email") as HTMLInputElement;
+      const nameInput = container.querySelector(".dmk-lead-name") as HTMLInputElement;
+      const email = emailInput?.value?.trim();
+      const name = nameInput?.value?.trim();
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        emailInput.style.borderColor = "#ef4444";
+        return;
+      }
+
+      leadSubmitted = true;
+      try {
+        await fetch(`${apiBase}/api/chat/lead`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, name, sessionId, source: "widget" }),
+        });
+      } catch { /* silently fail */ }
+
+      container.innerHTML = '<div style="font-size:12px;color:#22c55e;padding:4px 0;">Thanks! A DMK specialist will reach out soon.</div>';
+      setTimeout(() => container.remove(), 4000);
+    });
+  }
+
+  // --- Handoff form ---
+  handoffBtn.addEventListener("click", () => {
+    if (handoffFormOpen) {
+      handoffForm.style.display = "none";
+      handoffFormOpen = false;
+    } else {
+      handoffForm.style.display = "block";
+      handoffFormOpen = true;
+      handoffResult.style.display = "none";
+    }
+  });
+
+  handoffCancelBtn.addEventListener("click", () => {
+    handoffForm.style.display = "none";
+    handoffFormOpen = false;
+  });
+
+  handoffSubmitBtn.addEventListener("click", async () => {
+    const nameInput = handoffForm.querySelector(".dmk-handoff-name") as HTMLInputElement;
+    const emailInput = handoffForm.querySelector(".dmk-handoff-email") as HTMLInputElement;
+    const messageInput = handoffForm.querySelector(".dmk-handoff-message") as HTMLTextAreaElement;
+
+    const name = nameInput?.value?.trim();
+    const email = emailInput?.value?.trim();
+    const message = messageInput?.value?.trim();
+
+    if (!name) { nameInput.style.borderColor = "#ef4444"; return; }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { emailInput.style.borderColor = "#ef4444"; return; }
+
+    handoffSubmitBtn.textContent = "Submitting...";
+    handoffSubmitBtn.setAttribute("disabled", "true");
+
+    try {
+      await fetch(`${apiBase}/api/chat/handoff`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, message, sessionId }),
+      });
+      handoffResult.textContent = `Request submitted! A DMK team member will reach out to you shortly at ${email}.`;
+      handoffResult.style.display = "block";
+      nameInput.value = "";
+      emailInput.value = "";
+      messageInput.value = "";
+      setTimeout(() => {
+        handoffForm.style.display = "none";
+        handoffFormOpen = false;
+      }, 5000);
+    } catch {
+      handoffResult.textContent = "Something went wrong. Please try again.";
+      handoffResult.style.display = "block";
+      handoffResult.style.color = "#ef4444";
+    } finally {
+      handoffSubmitBtn.textContent = "Submit";
+      handoffSubmitBtn.removeAttribute("disabled");
+    }
+  });
 
   // --- Send message ---
   async function handleSend() {
@@ -414,7 +586,6 @@ export function createWidget(config: WidgetConfig): void {
         onMetadata(data) {
           sessionId = data.sessionId;
           setCookie("dmk_session_id", sessionId, 30);
-          // Save to conversation list
           saveConversation({
             sessionId,
             title: currentTitle,
@@ -437,14 +608,12 @@ export function createWidget(config: WidgetConfig): void {
           if (firstChunk) {
             typingEl.remove();
           }
-          // Strip [NO_ANSWER] tag and linkify URLs in final text
           if (assistantMsgEl) {
             const cleaned = accumulatedText
               .replace(/\[NO_ANSWER\]\s*/g, "")
               .trim();
             assistantMsgEl.innerHTML = linkifyText(cleaned);
           }
-          // Update timestamp in conversation list
           if (sessionId) {
             saveConversation({
               sessionId,
@@ -452,10 +621,13 @@ export function createWidget(config: WidgetConfig): void {
               timestamp: Date.now(),
             });
           }
-          // Track assistant responses and show rating after 2nd
           assistantResponseCount++;
           if (assistantResponseCount === 2) {
             showRatingPrompt();
+          }
+          // Show lead capture after 3+ messages if not yet shown
+          if (assistantResponseCount >= 3 && !leadCaptureShown && !leadSubmitted && hasRated) {
+            showLeadCapture();
           }
         },
         onError(data) {
@@ -481,11 +653,9 @@ export function createWidget(config: WidgetConfig): void {
     try {
       const { session, messages } = await loadHistory(apiBase, sessionId);
       if (messages && messages.length > 0) {
-        // Set title from session data
         if (session && (session as { title?: string }).title) {
           currentTitle = (session as { title: string }).title;
         }
-        // Save to conversations cookie so it appears in history tab
         saveConversation({
           sessionId,
           title: currentTitle || messages[0]?.content?.slice(0, 60) || "Chat",
@@ -504,7 +674,6 @@ export function createWidget(config: WidgetConfig): void {
 
   // --- Header button handlers ---
   newChatBtn.addEventListener("click", () => {
-    // Save current conversation to cookie if it has messages
     if (sessionId && currentTitle) {
       saveConversation({
         sessionId,
@@ -512,17 +681,24 @@ export function createWidget(config: WidgetConfig): void {
         timestamp: Date.now(),
       });
     }
-    // Reset state
     sessionId = null;
     currentTitle = "";
     assistantResponseCount = 0;
     ratingShown = false;
     hasRated = false;
     suggestedQuestionsShown = false;
+    leadCaptureShown = false;
     setCookie("dmk_session_id", "", -1);
     messagesContainer.innerHTML = "";
-    showGreeting();
-    showSuggestedQuestions();
+    if (isOutsideHours) {
+      checkBusinessHours().then((msg) => {
+        showGreeting(msg || undefined);
+        showSuggestedQuestions();
+      });
+    } else {
+      showGreeting();
+      showSuggestedQuestions();
+    }
     switchToTab("chat");
     textarea.focus();
   });
@@ -535,14 +711,19 @@ export function createWidget(config: WidgetConfig): void {
   });
 
   // --- FAB and close ---
-  fab.addEventListener("click", () => {
+  fab.addEventListener("click", async () => {
     isOpen = !isOpen;
     if (isOpen) {
       panel.style.display = "flex";
       fab.style.display = "none";
       textarea.focus();
+
+      // Fetch business hours and announcement on first open
+      checkAnnouncement();
+
       if (messagesContainer.children.length === 0) {
-        // If no sessionId, try loading most recent from cookie
+        const afterHoursMsg = await checkBusinessHours();
+
         if (!sessionId) {
           const convos = getConversations();
           if (convos.length > 0) {
@@ -554,7 +735,7 @@ export function createWidget(config: WidgetConfig): void {
         if (sessionId) {
           loadExistingSession();
         } else {
-          showGreeting();
+          showGreeting(afterHoursMsg || undefined);
           showSuggestedQuestions();
         }
       }
@@ -565,6 +746,11 @@ export function createWidget(config: WidgetConfig): void {
     isOpen = false;
     panel.style.display = "none";
     fab.style.display = "flex";
+    // Close handoff form if open
+    if (handoffFormOpen) {
+      handoffForm.style.display = "none";
+      handoffFormOpen = false;
+    }
   });
 
   sendBtn.addEventListener("click", handleSend);

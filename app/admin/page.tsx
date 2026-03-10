@@ -12,8 +12,9 @@ import AdminDashboard from "./components/AdminDashboard";
 import KnowledgeBaseEditor from "./components/KnowledgeBaseEditor";
 import ConversationViewer from "./components/ConversationViewer";
 import UserManagement from "./components/UserManagement";
+import LeadsManager from "./components/LeadsManager";
 
-type Tab = "dashboard" | "knowledge-base" | "conversations" | "users";
+type Tab = "dashboard" | "knowledge-base" | "conversations" | "leads" | "users";
 
 export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -180,6 +181,7 @@ export default function AdminPage() {
     { key: "dashboard", label: "Dashboard" },
     { key: "knowledge-base", label: "Knowledge Base" },
     { key: "conversations", label: "Conversations" },
+    { key: "leads", label: "Leads" },
     { key: "users", label: "Users" },
   ];
 
@@ -221,6 +223,9 @@ export default function AdminPage() {
         )}
         {activeTab === "conversations" && (
           <ConversationViewer idToken={idToken!} />
+        )}
+        {activeTab === "leads" && (
+          <LeadsManager idToken={idToken!} />
         )}
         {activeTab === "users" && (
           <UserManagement idToken={idToken!} currentUserEmail={userEmail!} />

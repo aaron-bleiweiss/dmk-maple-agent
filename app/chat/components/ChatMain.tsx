@@ -38,6 +38,29 @@ export default function ChatMain({
   const [hasRated, setHasRated] = useState(false);
   const [showRating, setShowRating] = useState(false);
   const [ratingThanks, setRatingThanks] = useState(false);
+
+  // Business hours state
+  const [outsideHours, setOutsideHours] = useState(false);
+  const [afterHoursMessage, setAfterHoursMessage] = useState<string | null>(null);
+
+  // Announcement state
+  const [announcement, setAnnouncement] = useState<{ text: string; style: string } | null>(null);
+  const [annDismissed, setAnnDismissed] = useState(false);
+
+  // Lead capture state
+  const [showLeadCapture, setShowLeadCapture] = useState(false);
+  const [leadSubmitted, setLeadSubmitted] = useState(false);
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadName, setLeadName] = useState("");
+
+  // Handoff state
+  const [showHandoff, setShowHandoff] = useState(false);
+  const [handoffName, setHandoffName] = useState("");
+  const [handoffEmail, setHandoffEmail] = useState("");
+  const [handoffMessage, setHandoffMessage] = useState("");
+  const [handoffSubmitted, setHandoffSubmitted] = useState(false);
+  const [handoffSubmitting, setHandoffSubmitting] = useState(false);
+
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const userScrolledUp = useRef(false);
@@ -59,6 +82,31 @@ export default function ChatMain({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.questions?.length > 0) setSuggestedQuestions(data.questions);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Fetch business hours
+  useEffect(() => {
+    fetch("/api/chat/business-hours")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.enabled && !data.isOpen) {
+          setOutsideHours(true);
+          setAfterHoursMessage(data.message || null);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Fetch announcement
+  useEffect(() => {
+    fetch("/api/chat/announcement")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.enabled && data.text) {
+          setAnnouncement({ text: data.text, style: data.style || "info" });
+        }
       })
       .catch(() => {});
   }, []);
@@ -217,7 +265,11 @@ export default function ChatMain({
     setHasRated(true);
     setShowRating(false);
     setRatingThanks(true);
-    setTimeout(() => setRatingThanks(false), 3000);
+    setTimeout(() => {
+      setRatingThanks(false);
+      // Show lead capture after rating
+      if (!leadSubmitted) setShowLeadCapture(true);
+    }, 3000);
     try {
       await fetch("/api/chat/rate", {
         method: "POST",
@@ -227,6 +279,34 @@ export default function ChatMain({
     } catch {
       // silently fail
     }
+  }
+
+  async function handleLeadSubmit() {
+    if (!leadEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leadEmail)) return;
+    setLeadSubmitted(true);
+    setShowLeadCapture(false);
+    try {
+      await fetch("/api/chat/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: leadEmail, name: leadName, sessionId, source: "full-page" }),
+      });
+    } catch { /* silently fail */ }
+  }
+
+  async function handleHandoffSubmit() {
+    if (!handoffName.trim() || !handoffEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(handoffEmail)) return;
+    setHandoffSubmitting(true);
+    try {
+      await fetch("/api/chat/handoff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: handoffName, email: handoffEmail, message: handoffMessage, sessionId }),
+      });
+      setHandoffSubmitted(true);
+      setTimeout(() => setShowHandoff(false), 5000);
+    } catch { /* silently fail */ }
+    finally { setHandoffSubmitting(false); }
   }
 
   // Textarea auto-resize
@@ -253,31 +333,75 @@ export default function ChatMain({
 
   const isWelcomeState = loaded && messages.length === 0 && !sessionId;
 
+  const annBgClass = announcement?.style === "warning"
+    ? "bg-yellow-50 text-yellow-800 border-yellow-200"
+    : announcement?.style === "success"
+    ? "bg-green-50 text-green-800 border-green-200"
+    : "bg-blue-50 text-blue-800 border-blue-200";
+
   return (
     <main className="flex-1 flex flex-col min-w-0">
       {/* Mobile top bar */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 md:hidden">
-        <button
-          onClick={onToggleSidebar}
-          className="text-gray-500 hover:text-[#1a1a1a]"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="w-6 h-6"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
+      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 md:hidden">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onToggleSidebar}
+            className="text-gray-500 hover:text-[#1a1a1a]"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 6h16M4 12h16M4 18h16"
-            />
-          </svg>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-6 h-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
+            </svg>
+          </button>
+          <span className="text-sm font-medium text-[#1a1a1a]">DMK Chat</span>
+          {outsideHours && (
+            <span className="text-[10px] text-gray-400">Outside business hours</span>
+          )}
+        </div>
+        <button
+          onClick={() => setShowHandoff(true)}
+          className="text-xs text-[#275B4E] hover:underline"
+        >
+          Talk to a person
         </button>
-        <span className="text-sm font-medium text-[#1a1a1a]">DMK Chat</span>
       </div>
+
+      {/* Desktop header with handoff link */}
+      <div className="hidden md:flex items-center justify-end px-8 py-2">
+        {outsideHours && (
+          <span className="text-xs text-gray-400 mr-auto">Outside business hours</span>
+        )}
+        <button
+          onClick={() => setShowHandoff(true)}
+          className="text-xs text-[#275B4E] hover:underline flex items-center gap-1"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Talk to a person
+        </button>
+      </div>
+
+      {/* Announcement banner */}
+      {announcement && !annDismissed && (
+        <div className={`flex items-center justify-between px-4 md:px-8 py-2.5 text-sm border-b ${annBgClass}`}>
+          <span>{announcement.text}</span>
+          <button
+            onClick={() => setAnnDismissed(true)}
+            className="ml-3 opacity-60 hover:opacity-100 text-lg leading-none"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       {/* Messages area */}
       <div
@@ -297,11 +421,18 @@ export default function ChatMain({
           {!chatDisabled && isWelcomeState && (
             <div className="flex flex-col items-center justify-center py-20">
               <h2 className="text-2xl font-semibold text-[#1a1a1a] mb-2">
-                Hi! How can we help you today?
+                {afterHoursMessage || "Hi! How can we help you today?"}
               </h2>
-              <p className="text-gray-500 mb-8">
-                Ask us anything about DMK.
-              </p>
+              {!afterHoursMessage && (
+                <p className="text-gray-500 mb-8">
+                  Ask us anything about DMK.
+                </p>
+              )}
+              {afterHoursMessage && (
+                <p className="text-gray-500 mb-8">
+                  You can still chat with our AI assistant below.
+                </p>
+              )}
               <div className="flex flex-wrap gap-3 justify-center">
                 {suggestedQuestions.map((q, i) => (
                   <button
@@ -380,6 +511,52 @@ export default function ChatMain({
               <span className="text-xs text-gray-400">Thanks for your feedback!</span>
             </div>
           )}
+
+          {/* Lead capture */}
+          {showLeadCapture && !leadSubmitted && (
+            <div className="flex justify-start">
+              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 max-w-sm">
+                <p className="text-xs text-gray-500 mb-3">
+                  Want a DMK specialist to follow up? Leave your email and we will be in touch.
+                </p>
+                <div className="space-y-2">
+                  <input
+                    type="email"
+                    value={leadEmail}
+                    onChange={(e) => setLeadEmail(e.target.value)}
+                    placeholder="Your email *"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E]"
+                  />
+                  <input
+                    type="text"
+                    value={leadName}
+                    onChange={(e) => setLeadName(e.target.value)}
+                    placeholder="Your name (optional)"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E]"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleLeadSubmit}
+                      className="px-4 py-2 text-sm bg-[#275B4E] text-white rounded-lg hover:bg-[#1e4a3f] transition"
+                    >
+                      Submit
+                    </button>
+                    <button
+                      onClick={() => setShowLeadCapture(false)}
+                      className="px-3 py-2 text-sm text-gray-400 hover:text-gray-600 transition"
+                    >
+                      No thanks
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          {leadSubmitted && (
+            <div className="flex justify-start mt-1">
+              <span className="text-xs text-green-600">Thanks! A DMK specialist will reach out soon.</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -437,6 +614,62 @@ export default function ChatMain({
           </button>
         </div>
       </div>}
+
+      {/* Handoff modal */}
+      {showHandoff && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4 shadow-xl">
+            {handoffSubmitted ? (
+              <div className="text-center py-6">
+                <div className="text-green-600 font-semibold mb-2">Request submitted!</div>
+                <p className="text-gray-500 text-sm">A DMK team member will reach out to you shortly at {handoffEmail}.</p>
+              </div>
+            ) : (
+              <>
+                <h3 className="text-lg font-semibold text-[#1a1a1a] mb-4">Talk to a Person</h3>
+                <div className="space-y-3">
+                  <input
+                    type="text"
+                    value={handoffName}
+                    onChange={(e) => setHandoffName(e.target.value)}
+                    placeholder="Your name *"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E]"
+                  />
+                  <input
+                    type="email"
+                    value={handoffEmail}
+                    onChange={(e) => setHandoffEmail(e.target.value)}
+                    placeholder="Your email *"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E]"
+                  />
+                  <textarea
+                    value={handoffMessage}
+                    onChange={(e) => setHandoffMessage(e.target.value)}
+                    placeholder="How can we help? (optional)"
+                    rows={3}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg outline-none focus:border-[#275B4E] resize-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-3 mt-5">
+                  <button
+                    onClick={() => setShowHandoff(false)}
+                    className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleHandoffSubmit}
+                    disabled={handoffSubmitting}
+                    className="px-4 py-2 text-sm bg-[#275B4E] text-white rounded-lg hover:bg-[#1e4a3f] transition disabled:opacity-50"
+                  >
+                    {handoffSubmitting ? "Submitting..." : "Submit"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

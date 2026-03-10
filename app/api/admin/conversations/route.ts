@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, parseInt(url.searchParams.get("page") || "1"));
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20")));
     const search = url.searchParams.get("search")?.trim() || "";
+    const tagFilter = url.searchParams.get("tag")?.trim() || "";
 
     // Fetch all sessions sorted by lastMessageAt desc
     const sessionsSnap = await db
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest) {
           : null,
         userCity: data.userCity || "",
         userCountry: data.userCountry || "",
+        tags: Array.isArray(data.tags) ? data.tags as string[] : [] as string[],
       };
     });
 
@@ -42,6 +44,13 @@ export async function GET(request: NextRequest) {
       const lower = search.toLowerCase();
       sessions = sessions.filter((s) =>
         s.title.toLowerCase().includes(lower)
+      );
+    }
+
+    // Filter by tag
+    if (tagFilter) {
+      sessions = sessions.filter((s) =>
+        s.tags.includes(tagFilter)
       );
     }
 

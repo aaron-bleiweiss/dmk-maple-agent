@@ -5,6 +5,23 @@ import { linkify } from "@/lib/format-utils";
 
 const ACCENT = "#275B4E";
 
+const PREDEFINED_TAGS = [
+  "lead", "complaint", "product question", "treatment inquiry",
+  "certification", "pricing", "technical issue", "compliment", "other",
+];
+
+const TAG_COLORS: Record<string, string> = {
+  lead: "bg-blue-500/20 text-blue-300 border-blue-500/40",
+  complaint: "bg-red-500/20 text-red-300 border-red-500/40",
+  "product question": "bg-purple-500/20 text-purple-300 border-purple-500/40",
+  "treatment inquiry": "bg-teal-500/20 text-teal-300 border-teal-500/40",
+  certification: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
+  pricing: "bg-green-500/20 text-green-300 border-green-500/40",
+  "technical issue": "bg-orange-500/20 text-orange-300 border-orange-500/40",
+  compliment: "bg-pink-500/20 text-pink-300 border-pink-500/40",
+  other: "bg-gray-500/20 text-gray-300 border-gray-500/40",
+};
+
 function decodeLocation(val: string): string {
   try {
     return decodeURIComponent(val);
@@ -21,6 +38,7 @@ interface ConversationSession {
   lastMessageAt: string | null;
   userCity: string;
   userCountry: string;
+  tags: string[];
 }
 
 interface ConversationMessage {
@@ -58,6 +76,11 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
+  // Tag state
+  const [tagFilter, setTagFilter] = useState("");
+  const [showTagDropdown, setShowTagDropdown] = useState(false);
+  const [sessionTags, setSessionTags] = useState<string[]>([]);
+
   // FAQ modal state
   const [faqModalOpen, setFaqModalOpen] = useState(false);
   const [faqQuestion, setFaqQuestion] = useState("");
@@ -71,6 +94,7 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
     try {
       const params = new URLSearchParams({ page: String(page), limit: "20" });
       if (search) params.set("search", search);
+      if (tagFilter) params.set("tag", tagFilter);
       const res = await fetch(`/api/admin/conversations?${params}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
@@ -85,7 +109,7 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
     } finally {
       setLoading(false);
     }
-  }, [idToken, page, search]);
+  }, [idToken, page, search, tagFilter]);
 
   useEffect(() => {
     fetchSessions();
@@ -103,6 +127,8 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
 
   async function loadMessages(session: ConversationSession) {
     setSelectedSession(session);
+    setSessionTags(session.tags || []);
+    setShowTagDropdown(false);
     setLoadingMessages(true);
     try {
       const res = await fetch(
@@ -118,6 +144,25 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
     } finally {
       setLoadingMessages(false);
     }
+  }
+
+  async function toggleTag(tag: string) {
+    if (!selectedSession) return;
+    const newTags = sessionTags.includes(tag)
+      ? sessionTags.filter((t) => t !== tag)
+      : [...sessionTags, tag];
+    setSessionTags(newTags);
+    // Update in session list too
+    setSessions((prev) =>
+      prev.map((s) => s.id === selectedSession.id ? { ...s, tags: newTags } : s)
+    );
+    try {
+      await fetch("/api/admin/conversations/tag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ sessionId: selectedSession.sessionId, tags: newTags }),
+      });
+    } catch { /* silently fail */ }
   }
 
   function openFaqModal(flaggedMsg: ConversationMessage) {
@@ -194,8 +239,18 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
     <div className="flex gap-0 h-[calc(100vh-200px)] min-h-[500px]">
       {/* Left panel: conversation list */}
       <div className="w-[320px] flex-shrink-0 bg-gray-800 border border-gray-700 rounded-xl overflow-hidden flex flex-col">
-        {/* Search */}
-        <div className="p-3 border-b border-gray-700">
+        {/* Tag filter + Search */}
+        <div className="p-3 border-b border-gray-700 space-y-2">
+          <select
+            value={tagFilter}
+            onChange={(e) => { setTagFilter(e.target.value); setPage(1); }}
+            className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-[#275B4E]"
+          >
+            <option value="">All tags</option>
+            {PREDEFINED_TAGS.map((tag) => (
+              <option key={tag} value={tag}>{tag}</option>
+            ))}
+          </select>
           <input
             type="text"
             value={searchInput}
@@ -242,6 +297,18 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
                     </span>
                   )}
                 </div>
+                {session.tags && session.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {session.tags.slice(0, 3).map((tag) => (
+                      <span key={tag} className={`text-[10px] px-1.5 py-0.5 rounded-full border ${TAG_COLORS[tag] || TAG_COLORS.other}`}>
+                        {tag}
+                      </span>
+                    ))}
+                    {session.tags.length > 3 && (
+                      <span className="text-[10px] text-gray-500">+{session.tags.length - 3}</span>
+                    )}
+                  </div>
+                )}
               </button>
             ))
           )}
@@ -279,20 +346,56 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
           <>
             {/* Header */}
             <div className="border-b border-gray-700 px-5 py-3">
-              <h3 className="text-gray-100 font-semibold">{selectedSession.title}</h3>
-              <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                {selectedSession.lastMessageAt && (
-                  <span>
-                    {new Date(selectedSession.lastMessageAt).toLocaleString()}
-                  </span>
-                )}
-                {selectedSession.userCity && selectedSession.userCity !== "unknown" && (
-                  <span>
-                    {decodeLocation(selectedSession.userCity)}, {decodeLocation(selectedSession.userCountry)}
-                  </span>
-                )}
-                <span>{selectedSession.messageCount} messages</span>
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="text-gray-100 font-semibold">{selectedSession.title}</h3>
+                  <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                    {selectedSession.lastMessageAt && (
+                      <span>
+                        {new Date(selectedSession.lastMessageAt).toLocaleString()}
+                      </span>
+                    )}
+                    {selectedSession.userCity && selectedSession.userCity !== "unknown" && (
+                      <span>
+                        {decodeLocation(selectedSession.userCity)}, {decodeLocation(selectedSession.userCountry)}
+                      </span>
+                    )}
+                    <span>{selectedSession.messageCount} messages</span>
+                  </div>
+                </div>
+                <div className="relative">
+                  <button
+                    onClick={() => setShowTagDropdown(!showTagDropdown)}
+                    className="text-xs px-3 py-1.5 rounded-lg font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 transition"
+                  >
+                    Tag
+                  </button>
+                  {showTagDropdown && (
+                    <div className="absolute right-0 top-9 w-48 bg-gray-700 border border-gray-600 rounded-lg shadow-lg z-10 py-1 max-h-64 overflow-y-auto">
+                      {PREDEFINED_TAGS.map((tag) => (
+                        <label key={tag} className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-600 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sessionTags.includes(tag)}
+                            onChange={() => toggleTag(tag)}
+                            className="accent-[#275B4E] w-3.5 h-3.5"
+                          />
+                          <span className="text-xs text-gray-200">{tag}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
+              {sessionTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {sessionTags.map((tag) => (
+                    <span key={tag} className={`text-xs px-2 py-0.5 rounded-full border ${TAG_COLORS[tag] || TAG_COLORS.other}`}>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Messages */}
