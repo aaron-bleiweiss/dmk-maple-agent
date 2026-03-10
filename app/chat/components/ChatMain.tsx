@@ -365,30 +365,17 @@ export default function ChatMain({
           </button>
           <span className="text-sm font-medium text-[#1a1a1a]">DMK Chat</span>
           {outsideHours && (
-            <span className="text-[10px] text-gray-400">Outside business hours</span>
+            <span className="text-[10px] text-gray-300">Outside business hours</span>
           )}
         </div>
-        <button
-          onClick={() => setShowHandoff(true)}
-          className="text-xs text-[#275B4E] hover:underline"
-        >
-          Talk to a person
-        </button>
       </div>
 
-      {/* Desktop header with handoff link */}
-      <div className="hidden md:flex items-center justify-end px-8 py-2">
-        {outsideHours && (
-          <span className="text-xs text-gray-400 mr-auto">Outside business hours</span>
-        )}
-        <button
-          onClick={() => setShowHandoff(true)}
-          className="text-xs text-[#275B4E] hover:underline flex items-center gap-1"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          Talk to a person
-        </button>
-      </div>
+      {/* Desktop header */}
+      {outsideHours && (
+        <div className="hidden md:flex items-center px-8 py-2">
+          <span className="text-[11px] text-gray-300">Outside business hours</span>
+        </div>
+      )}
 
       {/* Announcement banner */}
       {announcement && !annDismissed && (
@@ -420,18 +407,20 @@ export default function ChatMain({
 
           {!chatDisabled && isWelcomeState && (
             <div className="flex flex-col items-center justify-center py-20">
-              <h2 className="text-2xl font-semibold text-[#1a1a1a] mb-2">
-                {afterHoursMessage || "Hi! How can we help you today?"}
-              </h2>
-              {!afterHoursMessage && (
-                <p className="text-gray-500 mb-8">
-                  Ask us anything about DMK.
-                </p>
-              )}
-              {afterHoursMessage && (
-                <p className="text-gray-500 mb-8">
-                  You can still chat with our AI assistant below.
-                </p>
+              {afterHoursMessage ? (
+                <div className="max-w-md mx-auto text-center mb-8 px-5 py-4 bg-gray-50 border border-gray-200 rounded-xl">
+                  <p className="text-sm text-gray-500 mb-1">{afterHoursMessage}</p>
+                  <p className="text-sm text-gray-400">You can still chat with our AI assistant below.</p>
+                </div>
+              ) : (
+                <>
+                  <h2 className="text-2xl font-semibold text-[#1a1a1a] mb-2">
+                    Hi! How can we help you today?
+                  </h2>
+                  <p className="text-gray-500 mb-8">
+                    Ask us anything about DMK.
+                  </p>
+                </>
               )}
               <div className="flex flex-wrap gap-3 justify-center">
                 {suggestedQuestions.map((q, i) => (
@@ -444,6 +433,12 @@ export default function ChatMain({
                   </button>
                 ))}
               </div>
+              <button
+                onClick={() => setShowHandoff(true)}
+                className="mt-6 text-xs text-gray-400 hover:text-gray-600 transition"
+              >
+                Need to talk to a person? <span className="underline">Click here</span>
+              </button>
             </div>
           )}
 
