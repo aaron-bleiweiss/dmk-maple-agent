@@ -45,7 +45,9 @@ export default function ChatMain({
 
   // Announcement state
   const [announcement, setAnnouncement] = useState<{ text: string; style: string } | null>(null);
-  const [annDismissed, setAnnDismissed] = useState(false);
+  const [annDismissed, setAnnDismissed] = useState(() =>
+    typeof document !== "undefined" && document.cookie.includes("dmk_announcement_dismissed=true")
+  );
 
   // Lead capture state
   const [showLeadCapture, setShowLeadCapture] = useState(false);
@@ -385,7 +387,10 @@ export default function ChatMain({
         <div className={`flex items-center justify-between px-4 md:px-8 py-2.5 text-sm border-b ${annBgClass}`}>
           <span>{announcement.text}</span>
           <button
-            onClick={() => setAnnDismissed(true)}
+            onClick={() => {
+              setAnnDismissed(true);
+              document.cookie = "dmk_announcement_dismissed=true;path=/;SameSite=Lax";
+            }}
             className="ml-3 opacity-60 hover:opacity-100 text-lg leading-none"
           >
             &times;
