@@ -140,6 +140,8 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
 
   // Suggested questions state
   const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
+  const [sqEditing, setSqEditing] = useState(false);
+  const [sqDraft, setSqDraft] = useState<string[]>([]);
   const [sqLoading, setSqLoading] = useState(true);
   const [sqSaving, setSqSaving] = useState(false);
 
@@ -278,11 +280,17 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
   async function saveSuggestedQuestions() {
     setSqSaving(true);
     try {
-      await fetch("/api/admin/suggested-questions", {
+      const filtered = sqDraft.filter((q) => q.trim().length > 0);
+      const res = await fetch("/api/admin/suggested-questions", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ questions: suggestedQuestions }),
+        body: JSON.stringify({ questions: filtered }),
       });
+      if (res.ok) {
+        const data = await res.json();
+        setSuggestedQuestions(data.questions || filtered);
+        setSqEditing(false);
+      }
     } catch {
       // silently fail
     } finally {
@@ -475,27 +483,38 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
 
       {/* Suggested Questions */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
-        <h3 className="text-lg font-semibold text-gray-100 mb-4">
-          Suggested Questions
-        </h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-100">
+            Suggested Questions
+          </h3>
+          {!sqLoading && !sqEditing && (
+            <button
+              onClick={() => { setSqDraft([...suggestedQuestions]); setSqEditing(true); }}
+              className="text-sm px-3 py-1.5 rounded-lg font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 transition"
+            >
+              Edit
+            </button>
+          )}
+        </div>
         {sqLoading ? (
           <p className="text-gray-500 text-sm">Loading...</p>
-        ) : (
+        ) : sqEditing ? (
           <div className="space-y-3">
-            {suggestedQuestions.map((q, i) => (
+            {sqDraft.map((q, i) => (
               <div key={i} className="flex items-center gap-2">
                 <input
                   type="text"
                   value={q}
                   onChange={(e) => {
-                    const updated = [...suggestedQuestions];
+                    const updated = [...sqDraft];
                     updated[i] = e.target.value;
-                    setSuggestedQuestions(updated);
+                    setSqDraft(updated);
                   }}
+                  placeholder="Type a question..."
                   className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E]"
                 />
                 <button
-                  onClick={() => setSuggestedQuestions(suggestedQuestions.filter((_, j) => j !== i))}
+                  onClick={() => setSqDraft(sqDraft.filter((_, j) => j !== i))}
                   className="text-gray-500 hover:text-red-400 transition p-1 text-sm"
                 >
                   Remove
@@ -503,9 +522,9 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
               </div>
             ))}
             <div className="flex items-center gap-3 pt-1">
-              {suggestedQuestions.length < 4 && (
+              {sqDraft.length < 4 && (
                 <button
-                  onClick={() => setSuggestedQuestions([...suggestedQuestions, ""])}
+                  onClick={() => setSqDraft([...sqDraft, ""])}
                   className="text-sm px-3 py-1.5 rounded-lg font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 transition"
                 >
                   Add Question
@@ -519,7 +538,26 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
               >
                 {sqSaving ? "Saving..." : "Save"}
               </button>
+              <button
+                onClick={() => setSqEditing(false)}
+                className="text-sm px-3 py-1.5 rounded-lg font-medium text-gray-400 hover:text-gray-200 transition"
+              >
+                Cancel
+              </button>
             </div>
+          </div>
+        ) : suggestedQuestions.length === 0 ? (
+          <p className="text-gray-500 text-sm">No suggested questions configured. Click Edit to add some.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {suggestedQuestions.map((q, i) => (
+              <span
+                key={i}
+                className="px-3 py-1.5 rounded-full border border-gray-600 text-sm text-gray-200 bg-gray-700/50"
+              >
+                {q}
+              </span>
+            ))}
           </div>
         )}
       </div>
