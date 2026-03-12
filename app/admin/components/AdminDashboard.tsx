@@ -104,7 +104,7 @@ function StatCard({
       <p className="text-[14px] font-medium text-gray-300 mb-1">{title}</p>
       <p className="text-[32px] font-bold text-white leading-tight">{value}</p>
       {subtitle && (
-        <div className="text-[13px] text-gray-400 mt-1">{subtitle}</div>
+        <div className="text-sm text-gray-400 mt-1">{subtitle}</div>
       )}
     </div>
   );
@@ -598,7 +598,7 @@ export default function AdminDashboard({ idToken, onNavigateToConversations }: {
         />
         <StatCard title="Unique Users" value={stats.uniqueIps} icon={Users} />
         <StatCard
-          title="Avg Msgs/Conversation"
+          title="Avg Msgs/Chat"
           value={stats.avgMessagesPerSession.toFixed(1)}
           icon={BarChart3}
         />
