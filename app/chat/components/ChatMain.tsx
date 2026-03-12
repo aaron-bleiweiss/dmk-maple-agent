@@ -146,6 +146,13 @@ export default function ChatMain({
       .catch(() => setLoaded(true));
   }, [sessionId]);
 
+  // Auto-focus textarea on load and session changes
+  useEffect(() => {
+    if (loaded) {
+      textareaRef.current?.focus();
+    }
+  }, [loaded, sessionId]);
+
   // Auto-scroll
   const scrollToBottom = useCallback((force = false) => {
     if (!messagesRef.current) return;
