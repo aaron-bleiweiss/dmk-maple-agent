@@ -441,12 +441,6 @@ export default function ChatMain({
                   </button>
                 ))}
               </div>
-              <button
-                onClick={() => setShowHandoff(true)}
-                className="mt-6 text-sm text-gray-500 hover:text-gray-700 transition"
-              >
-                Need to talk to a person? <span className="text-[#275B4E] underline">Click here</span>
-              </button>
             </div>
           )}
 
@@ -621,6 +615,15 @@ export default function ChatMain({
             >
               <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
             </svg>
+          </button>
+        </div>
+        <div className="max-w-3xl mx-auto text-center mt-2">
+          <button
+            onClick={() => setShowHandoff(true)}
+            className="text-[13px] text-gray-500"
+          >
+            Need to talk to a person?{" "}
+            <span className="text-[#275B4E] underline hover:text-[#1e4a3f] transition-colors">Click here</span>
           </button>
         </div>
       </div>}
