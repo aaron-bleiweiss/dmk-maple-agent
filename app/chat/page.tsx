@@ -65,7 +65,7 @@ function ChatPageContent() {
     }
   }, [searchParams]);
 
-  // Enrich conversation data from API
+  // Enrich conversation data from API and prune stale sessions
   useEffect(() => {
     const convos = getConversations();
     if (convos.length === 0) return;
@@ -74,19 +74,20 @@ function ChatPageContent() {
       .then((res) => (res.ok ? res.json() : { sessions: [] }))
       .then((data) => {
         if (data.sessions) {
-          const enriched = convos.map((c) => {
-            const match = data.sessions.find(
-              (s: { sessionId: string }) => s.sessionId === c.sessionId
-            );
-            if (match) {
+          const enriched = convos
+            .map((c) => {
+              const match = data.sessions.find(
+                (s: { sessionId: string }) => s.sessionId === c.sessionId
+              );
+              if (!match || (match.messageCount || 0) < 2) return null;
               return {
                 ...c,
                 title: match.title || c.title,
                 timestamp: match.lastMessageAt || c.timestamp,
               };
-            }
-            return c;
-          });
+            })
+            .filter((c): c is ConversationEntry => c !== null);
+          setCookie(CONVERSATIONS_COOKIE, JSON.stringify(enriched), 30);
           setConversations(enriched);
         }
       })

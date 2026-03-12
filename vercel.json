@@ -3,6 +3,10 @@
     {
       "path": "/api/health",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/admin/classify-conversations",
+      "schedule": "*/15 * * * *"
     }
   ]
 }
