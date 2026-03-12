@@ -82,14 +82,14 @@ function StatCard({
 }: {
   title: string;
   value: string | number;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
 }) {
   return (
     <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
       <p className="text-sm text-gray-400 mb-1">{title}</p>
       <p className="text-2xl font-bold text-gray-100">{value}</p>
       {subtitle && (
-        <p className="text-xs text-gray-500 mt-1">{subtitle}</p>
+        <div className="text-xs text-gray-500 mt-1">{subtitle}</div>
       )}
     </div>
   );
@@ -115,7 +115,7 @@ function exportFlaggedCSV(flagged: FlaggedQuestion[], includeResolved: boolean) 
   URL.revokeObjectURL(url);
 }
 
-export default function AdminDashboard({ idToken }: { idToken: string }) {
+export default function AdminDashboard({ idToken, onNavigateToConversations }: { idToken: string; onNavigateToConversations?: (ratingFilter: string) => void }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -593,7 +593,21 @@ export default function AdminDashboard({ idToken }: { idToken: string }) {
           }
           subtitle={
             (stats as Stats & { totalRated?: number }).totalRated
-              ? `${(stats as Stats & { positiveCount?: number }).positiveCount ?? 0} positive, ${(stats as Stats & { negativeCount?: number }).negativeCount ?? 0} negative`
+              ? <>
+                  <button
+                    onClick={() => onNavigateToConversations?.("positive")}
+                    className="hover:text-gray-300 underline transition"
+                  >
+                    {(stats as Stats & { positiveCount?: number }).positiveCount ?? 0} positive
+                  </button>
+                  {", "}
+                  <button
+                    onClick={() => onNavigateToConversations?.("negative")}
+                    className="hover:text-gray-300 underline transition"
+                  >
+                    {(stats as Stats & { negativeCount?: number }).negativeCount ?? 0} negative
+                  </button>
+                </>
               : "No ratings yet"
           }
         />

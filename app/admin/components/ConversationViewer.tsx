@@ -39,6 +39,7 @@ interface ConversationSession {
   userCity: string;
   userCountry: string;
   tags: string[];
+  rating: string | null;
 }
 
 interface ConversationMessage {
@@ -65,7 +66,7 @@ function formatRelativeTime(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString();
 }
 
-export default function ConversationViewer({ idToken }: { idToken: string }) {
+export default function ConversationViewer({ idToken, initialRatingFilter }: { idToken: string; initialRatingFilter?: string }) {
   const [sessions, setSessions] = useState<ConversationSession[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -76,8 +77,9 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
-  // Tag state
+  // Filter state
   const [tagFilter, setTagFilter] = useState("");
+  const [ratingFilter, setRatingFilter] = useState(initialRatingFilter || "");
   const [showTagDropdown, setShowTagDropdown] = useState(false);
   const [sessionTags, setSessionTags] = useState<string[]>([]);
 
@@ -99,6 +101,7 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
       const params = new URLSearchParams({ page: String(page), limit: "20" });
       if (search) params.set("search", search);
       if (tagFilter) params.set("tag", tagFilter);
+      if (ratingFilter) params.set("rating", ratingFilter);
       const res = await fetch(`/api/admin/conversations?${params}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
@@ -113,11 +116,19 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
     } finally {
       setLoading(false);
     }
-  }, [idToken, page, search, tagFilter]);
+  }, [idToken, page, search, tagFilter, ratingFilter]);
 
   useEffect(() => {
     fetchSessions();
   }, [fetchSessions]);
+
+  // Sync rating filter from prop (e.g. dashboard click)
+  useEffect(() => {
+    if (initialRatingFilter !== undefined) {
+      setRatingFilter(initialRatingFilter);
+      setPage(1);
+    }
+  }, [initialRatingFilter]);
 
   // Debounced search
   const [searchInput, setSearchInput] = useState("");
@@ -266,16 +277,28 @@ export default function ConversationViewer({ idToken }: { idToken: string }) {
       <div className="w-[320px] flex-shrink-0 bg-gray-800 border border-gray-700 rounded-xl overflow-hidden flex flex-col">
         {/* Tag filter + Search */}
         <div className="p-3 border-b border-gray-700 space-y-2">
-          <select
-            value={tagFilter}
-            onChange={(e) => { setTagFilter(e.target.value); setPage(1); }}
-            className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-[#275B4E]"
-          >
-            <option value="">All tags</option>
-            {PREDEFINED_TAGS.map((tag) => (
-              <option key={tag} value={tag}>{tag}</option>
-            ))}
-          </select>
+          <div className="flex gap-2">
+            <select
+              value={tagFilter}
+              onChange={(e) => { setTagFilter(e.target.value); setPage(1); }}
+              className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-[#275B4E]"
+            >
+              <option value="">All tags</option>
+              {PREDEFINED_TAGS.map((tag) => (
+                <option key={tag} value={tag}>{tag}</option>
+              ))}
+            </select>
+            <select
+              value={ratingFilter}
+              onChange={(e) => { setRatingFilter(e.target.value); setPage(1); }}
+              className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-[#275B4E]"
+            >
+              <option value="">All ratings</option>
+              <option value="positive">Positive</option>
+              <option value="negative">Negative</option>
+              <option value="unrated">Unrated</option>
+            </select>
+          </div>
           <input
             type="text"
             value={searchInput}

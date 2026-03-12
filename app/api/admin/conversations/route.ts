@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20")));
     const search = url.searchParams.get("search")?.trim() || "";
     const tagFilter = url.searchParams.get("tag")?.trim() || "";
+    const ratingFilter = url.searchParams.get("rating")?.trim() || "";
 
     // Fetch all sessions sorted by lastMessageAt desc
     const sessionsSnap = await db
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
         userCity: data.userCity || "",
         userCountry: data.userCountry || "",
         tags: Array.isArray(data.tags) ? data.tags as string[] : [] as string[],
+        rating: (data.rating as string) || null,
       };
     });
 
@@ -52,6 +54,15 @@ export async function GET(request: NextRequest) {
       sessions = sessions.filter((s) =>
         s.tags.includes(tagFilter)
       );
+    }
+
+    // Filter by rating
+    if (ratingFilter) {
+      if (ratingFilter === "unrated") {
+        sessions = sessions.filter((s) => !s.rating);
+      } else {
+        sessions = sessions.filter((s) => s.rating === ratingFilter);
+      }
     }
 
     const total = sessions.length;

@@ -25,6 +25,7 @@ export default function AdminPage() {
   const [idToken, setIdToken] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
+  const [conversationRatingFilter, setConversationRatingFilter] = useState<string | undefined>(undefined);
   const [resetSent, setResetSent] = useState(false);
 
   const verifyAndSetAuth = useCallback(async (token: string) => {
@@ -206,7 +207,7 @@ export default function AdminPage() {
           {tabs.map((tab) => (
             <button
               key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => { setActiveTab(tab.key); if (tab.key !== "conversations") setConversationRatingFilter(undefined); }}
               className={`px-4 py-2 rounded-md text-sm font-medium transition ${
                 activeTab === tab.key
                   ? "bg-gray-800 text-gray-100"
@@ -217,12 +218,12 @@ export default function AdminPage() {
             </button>
           ))}
         </div>
-        {activeTab === "dashboard" && <AdminDashboard idToken={idToken!} />}
+        {activeTab === "dashboard" && <AdminDashboard idToken={idToken!} onNavigateToConversations={(rating) => { setConversationRatingFilter(rating); setActiveTab("conversations"); }} />}
         {activeTab === "knowledge-base" && (
           <KnowledgeBaseEditor idToken={idToken!} />
         )}
         {activeTab === "conversations" && (
-          <ConversationViewer idToken={idToken!} />
+          <ConversationViewer idToken={idToken!} initialRatingFilter={conversationRatingFilter} />
         )}
         {activeTab === "inquiries" && (
           <InquiriesManager idToken={idToken!} />
