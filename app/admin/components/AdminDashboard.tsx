@@ -15,6 +15,14 @@ import {
   BarChart,
   Bar,
 } from "recharts";
+import {
+  MessageSquare,
+  List,
+  ShieldCheck,
+  Users,
+  BarChart3,
+  ThumbsUp,
+} from "lucide-react";
 
 interface FlaggedQuestion {
   question: string;
@@ -79,17 +87,24 @@ function StatCard({
   title,
   value,
   subtitle,
+  icon: Icon,
 }: {
   title: string;
   value: string | number;
   subtitle?: React.ReactNode;
+  icon?: React.ComponentType<{ size?: number; className?: string }>;
 }) {
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
-      <p className="text-sm text-gray-400 mb-1">{title}</p>
-      <p className="text-2xl font-bold text-gray-100">{value}</p>
+    <div className="bg-gray-800 border border-gray-700 rounded-xl p-5 relative">
+      {Icon && (
+        <div className="absolute top-4 right-4">
+          <Icon size={20} className="text-[#275B4E]" />
+        </div>
+      )}
+      <p className="text-[14px] font-medium text-gray-300 mb-1">{title}</p>
+      <p className="text-[32px] font-bold text-white leading-tight">{value}</p>
       {subtitle && (
-        <div className="text-xs text-gray-500 mt-1">{subtitle}</div>
+        <div className="text-[13px] text-gray-400 mt-1">{subtitle}</div>
       )}
     </div>
   );
@@ -573,20 +588,23 @@ export default function AdminDashboard({ idToken, onNavigateToConversations }: {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-        <StatCard title="Total Conversations" value={stats.totalSessions} />
-        <StatCard title="Total Messages" value={stats.totalMessages} />
+        <StatCard title="Total Conversations" value={stats.totalSessions} icon={MessageSquare} />
+        <StatCard title="Total Messages" value={stats.totalMessages} icon={List} />
         <StatCard
           title="Answer Rate"
           value={`${stats.answerRate.toFixed(1)}%`}
           subtitle="% not flagged"
+          icon={ShieldCheck}
         />
-        <StatCard title="Unique Users" value={stats.uniqueIps} />
+        <StatCard title="Unique Users" value={stats.uniqueIps} icon={Users} />
         <StatCard
           title="Avg Msgs/Conversation"
           value={stats.avgMessagesPerSession.toFixed(1)}
+          icon={BarChart3}
         />
         <StatCard
           title="Satisfaction"
+          icon={ThumbsUp}
           value={
             (stats as Stats & { satisfactionRate?: number }).satisfactionRate !== undefined
               ? `${((stats as Stats & { satisfactionRate?: number }).satisfactionRate ?? 0).toFixed(0)}%`
@@ -597,14 +615,14 @@ export default function AdminDashboard({ idToken, onNavigateToConversations }: {
               ? <>
                   <button
                     onClick={() => onNavigateToConversations?.("positive")}
-                    className="hover:text-gray-300 underline transition"
+                    className="text-[#275B4E] hover:text-[#3a7d6c] underline transition"
                   >
                     {(stats as Stats & { positiveCount?: number }).positiveCount ?? 0} positive
                   </button>
                   {", "}
                   <button
                     onClick={() => onNavigateToConversations?.("negative")}
-                    className="hover:text-gray-300 underline transition"
+                    className="text-[#275B4E] hover:text-[#3a7d6c] underline transition"
                   >
                     {(stats as Stats & { negativeCount?: number }).negativeCount ?? 0} negative
                   </button>
