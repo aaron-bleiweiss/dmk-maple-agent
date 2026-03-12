@@ -416,6 +416,7 @@ export default function AdminDashboard({ idToken, onNavigateToConversations }: {
   }
 
   useEffect(() => {
+    if (!idToken) return;
     fetch("/api/admin/stats", {
       headers: { Authorization: `Bearer ${idToken}` },
     })
@@ -432,7 +433,7 @@ export default function AdminDashboard({ idToken, onNavigateToConversations }: {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [idToken]);
 
   // Poll for live visitor count every 30 seconds
   useEffect(() => {
