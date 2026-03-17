@@ -502,6 +502,41 @@ export function createWidget(config: WidgetConfig): void {
     if (el) el.remove();
   }
 
+  function removeChoiceButtons() {
+    const el = messagesContainer.querySelector(".dmk-chat-choices");
+    if (el) el.remove();
+  }
+
+  function parseAndRenderChoices(text: string, msgEl: HTMLElement): string {
+    const match = text.match(/\[CHOICES:\s*(.+?)\]/);
+    if (!match) return text;
+    const cleaned = text.replace(/\[CHOICES:\s*(.+?)\]/, "").trimEnd();
+    const options = match[1].split("|").map((o) => o.trim()).filter(Boolean);
+
+    // Re-render the message without the marker
+    msgEl.innerHTML = linkifyText(cleaned);
+
+    // Create choice buttons
+    const container = document.createElement("div");
+    container.className = "dmk-chat-choices";
+    container.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;";
+    for (const opt of options) {
+      const btn = document.createElement("button");
+      btn.className = "dmk-chat-suggested-btn";
+      btn.textContent = opt;
+      btn.addEventListener("click", () => {
+        container.remove();
+        textarea.value = opt;
+        handleSend();
+      });
+      container.appendChild(btn);
+    }
+    messagesContainer.appendChild(container);
+    scrollToBottom();
+
+    return cleaned;
+  }
+
   function showRatingPrompt() {
     if (ratingShown || hasRated) return;
     ratingShown = true;
@@ -659,6 +694,7 @@ export function createWidget(config: WidgetConfig): void {
     textarea.style.height = "auto";
 
     removeSuggestedQuestions();
+    removeChoiceButtons();
     addMessage("user", text);
     scrollToBottom(true);
     const typingEl = showTypingIndicator();
@@ -700,9 +736,10 @@ export function createWidget(config: WidgetConfig): void {
             typingEl.remove();
           }
           if (assistantMsgEl) {
-            const cleaned = accumulatedText
+            let cleaned = accumulatedText
               .replace(/\[NO_ANSWER\]\s*/g, "")
               .trim();
+            cleaned = parseAndRenderChoices(cleaned, assistantMsgEl);
             assistantMsgEl.innerHTML = linkifyText(cleaned);
           }
           if (sessionId) {

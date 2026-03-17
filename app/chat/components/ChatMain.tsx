@@ -3,6 +3,17 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { linkify } from "@/lib/format-utils";
 
+const CHOICES_RE = /\[CHOICES:\s*(.+?)\]/;
+
+function parseChoices(content: string): { text: string; choices: string[] } | null {
+  const match = content.match(CHOICES_RE);
+  if (!match) return null;
+  return {
+    text: content.replace(CHOICES_RE, "").trimEnd(),
+    choices: match[1].split("|").map((c) => c.trim()).filter(Boolean),
+  };
+}
+
 interface Message {
   role: "user" | "assistant";
   content: string;
@@ -38,6 +49,7 @@ export default function ChatMain({
   const [hasRated, setHasRated] = useState(false);
   const [showRating, setShowRating] = useState(false);
   const [ratingThanks, setRatingThanks] = useState(false);
+  const [activeChoiceIndex, setActiveChoiceIndex] = useState<number | null>(null);
 
   // Business hours state
   const [outsideHours, setOutsideHours] = useState(false);
@@ -243,10 +255,16 @@ export default function ChatMain({
 
         // Finalize: move streaming text to messages
         if (accumulated) {
-          setMessages((prev) => [
-            ...prev,
-            { role: "assistant", content: accumulated },
-          ]);
+          setMessages((prev) => {
+            const newMessages = [
+              ...prev,
+              { role: "assistant" as const, content: accumulated },
+            ];
+            if (CHOICES_RE.test(accumulated)) {
+              setActiveChoiceIndex(newMessages.length - 1);
+            }
+            return newMessages;
+          });
           setAssistantCount((c) => {
             const next = c + 1;
             if (next === 2 && !hasRated) setShowRating(true);
@@ -451,22 +469,43 @@ export default function ChatMain({
             </div>
           )}
 
-          {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              {msg.role === "user" ? (
-                <div className="max-w-[80%] rounded-2xl rounded-br-sm px-4 py-3 bg-[#275B4E] text-white whitespace-pre-wrap text-sm leading-relaxed">
-                  {msg.content}
+          {messages.map((msg, i) => {
+            const parsed = msg.role === "assistant" ? parseChoices(msg.content) : null;
+            const displayContent = parsed ? parsed.text : msg.content;
+            return (
+              <div key={i}>
+                <div
+                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                >
+                  {msg.role === "user" ? (
+                    <div className="max-w-[80%] rounded-2xl rounded-br-sm px-4 py-3 bg-[#275B4E] text-white whitespace-pre-wrap text-sm leading-relaxed">
+                      {msg.content}
+                    </div>
+                  ) : (
+                    <div className="max-w-[80%] text-sm leading-relaxed text-[#1a1a1a]">
+                      {linkify(displayContent)}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="max-w-[80%] text-sm leading-relaxed text-[#1a1a1a]">
-                  {linkify(msg.content)}
-                </div>
-              )}
-            </div>
-          ))}
+                {parsed && activeChoiceIndex === i && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {parsed.choices.map((choice, ci) => (
+                      <button
+                        key={ci}
+                        onClick={() => {
+                          setActiveChoiceIndex(null);
+                          handleSend(choice);
+                        }}
+                        className="px-4 py-2 rounded-full border border-[#275B4E] text-[#275B4E] text-sm hover:bg-[#275B4E] hover:text-white transition"
+                      >
+                        {choice}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
           {/* Streaming response */}
           {isStreaming && streamingText && (
