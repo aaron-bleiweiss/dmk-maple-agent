@@ -22,6 +22,7 @@ interface Message {
 interface ChatMainProps {
   sessionId: string | null;
   onSessionCreated: (sessionId: string, title: string) => void;
+  onSessionReset?: () => void;
   onToggleSidebar: () => void;
 }
 
@@ -34,6 +35,7 @@ const DEFAULT_QUESTIONS = [
 export default function ChatMain({
   sessionId,
   onSessionCreated,
+  onSessionReset,
   onToggleSidebar,
 }: ChatMainProps) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -271,14 +273,17 @@ export default function ChatMain({
             return next;
           });
         }
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: "Something went wrong. Please try again.",
-          },
-        ]);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        const errStack = err instanceof Error ? err.stack || "" : "";
+        console.error("[DMK Chat] Send error:", errMsg);
+        fetch("/api/chat/client-error", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ error: errMsg, stack: errStack, sessionId, source: "full-page", userMessage: msg }),
+        }).catch(() => {});
+        // Preserve session in history, then start fresh
+        onSessionReset?.();
       }
 
       setStreamingText("");
@@ -288,7 +293,7 @@ export default function ChatMain({
         textareaRef.current?.focus();
       }, 50);
     },
-    [input, isSending, sessionId, onSessionCreated, hasRated]
+    [input, isSending, sessionId, onSessionCreated, onSessionReset, hasRated]
   );
 
   async function handleRate(rating: "positive" | "negative") {

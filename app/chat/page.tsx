@@ -121,6 +121,11 @@ function ChatPageContent() {
     [router]
   );
 
+  const handleSessionReset = useCallback(() => {
+    setActiveSessionId(null);
+    router.push("/chat");
+  }, [router]);
+
   return (
     <>
       <ChatSidebar
@@ -134,6 +139,7 @@ function ChatPageContent() {
       <ChatMain
         sessionId={activeSessionId}
         onSessionCreated={handleSessionCreated}
+        onSessionReset={handleSessionReset}
         onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
       />
     </>

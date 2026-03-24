@@ -449,13 +449,6 @@ export function createWidget(config: WidgetConfig): void {
     return typing;
   }
 
-  function showError(message: string) {
-    const err = document.createElement("div");
-    err.className = "dmk-chat-error";
-    err.textContent = message;
-    messagesContainer.appendChild(err);
-    scrollToBottom();
-  }
 
   function showGreeting(customMessage?: string) {
     const text = customMessage || greeting;
@@ -757,12 +750,26 @@ export function createWidget(config: WidgetConfig): void {
         },
         onError(data) {
           typingEl.remove();
-          showError(data.message);
+          console.error("[DMK Chat] Stream error:", data.message);
+          fetch(`${apiBase}/api/chat/client-error`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ error: `SSE error: ${data.message}`, sessionId, source: "widget", userMessage: text }),
+          }).catch(() => {});
+          startNewSession();
         },
       });
-    } catch {
+    } catch (err) {
       typingEl.remove();
-      showError("Something went wrong. Please try again.");
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const errStack = err instanceof Error ? err.stack || "" : "";
+      console.error("[DMK Chat] Send error:", errMsg);
+      fetch(`${apiBase}/api/chat/client-error`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ error: errMsg, stack: errStack, sessionId, source: "widget", userMessage: text }),
+      }).catch(() => {});
+      startNewSession();
     }
 
     isSending = false;
@@ -797,8 +804,8 @@ export function createWidget(config: WidgetConfig): void {
     }
   }
 
-  // --- Header button handlers ---
-  newChatBtn.addEventListener("click", () => {
+  // --- Start a new session (preserves current session in history) ---
+  function startNewSession() {
     if (sessionId && currentTitle) {
       saveConversation({
         sessionId,
@@ -824,6 +831,11 @@ export function createWidget(config: WidgetConfig): void {
       showGreeting();
       showSuggestedQuestions();
     }
+  }
+
+  // --- Header button handlers ---
+  newChatBtn.addEventListener("click", () => {
+    startNewSession();
     switchToTab("chat");
     textarea.focus();
   });
