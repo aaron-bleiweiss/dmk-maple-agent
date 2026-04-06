@@ -52,6 +52,11 @@ export async function sendMessage(
     return;
   }
 
+  if (response.status === 429) {
+    callbacks.onError({ message: "You've sent a lot of messages. Please wait a few minutes before trying again." });
+    return;
+  }
+
   if (!response.ok) {
     callbacks.onError({ message: "Something went wrong. Please try again." });
     return;

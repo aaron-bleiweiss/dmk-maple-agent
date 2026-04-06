@@ -1,7 +1,7 @@
 import { getDb } from "./firebase-admin";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
-const MAX_MESSAGES_PER_HOUR = 20;
+const MAX_MESSAGES_PER_HOUR = 40;
 
 export async function checkRateLimit(
   ipAddress: string

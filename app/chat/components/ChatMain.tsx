@@ -217,6 +217,24 @@ export default function ChatMain({
           body: JSON.stringify({ message: msg, sessionId: currentSessionId }),
         });
 
+        if (response.status === 429) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              content: "You've sent a lot of messages. Please wait a few minutes before trying again.",
+            },
+          ]);
+          setStreamingText("");
+          setIsStreaming(false);
+          setIsSending(false);
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
         const reader = response.body?.getReader();
         if (!reader) throw new Error("No reader");
 

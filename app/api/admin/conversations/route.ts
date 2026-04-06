@@ -41,11 +41,33 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // Filter by search
+    // Filter by search (title + message content)
     if (search) {
       const lower = search.toLowerCase();
-      sessions = sessions.filter((s) =>
-        s.title.toLowerCase().includes(lower)
+
+      // Find sessions matching by title
+      const titleMatchIds = new Set(
+        sessions
+          .filter((s) => s.title.toLowerCase().includes(lower))
+          .map((s) => s.sessionId)
+      );
+
+      // Also search message content for matching sessions
+      const messagesSnap = await db.collection("chat_messages").get();
+      const contentMatchIds = new Set<string>();
+      messagesSnap.docs.forEach((doc) => {
+        const data = doc.data();
+        if (
+          data.content &&
+          typeof data.content === "string" &&
+          data.content.toLowerCase().includes(lower)
+        ) {
+          contentMatchIds.add(data.sessionId);
+        }
+      });
+
+      sessions = sessions.filter(
+        (s) => titleMatchIds.has(s.sessionId) || contentMatchIds.has(s.sessionId)
       );
     }
 

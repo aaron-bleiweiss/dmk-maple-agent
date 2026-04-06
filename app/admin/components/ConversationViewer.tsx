@@ -303,7 +303,7 @@ export default function ConversationViewer({ idToken, initialRatingFilter }: { i
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search conversations..."
+            placeholder="Search titles & messages..."
             className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#275B4E]"
           />
         </div>
