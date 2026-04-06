@@ -215,6 +215,8 @@ export async function GET(request: NextRequest) {
         createdAt: ts && typeof ts.toMillis === "function"
           ? new Date(ts.toMillis()).toISOString()
           : null,
+        userMessage: data.userMessage || null,
+        detail: data.detail || null,
       };
     });
 

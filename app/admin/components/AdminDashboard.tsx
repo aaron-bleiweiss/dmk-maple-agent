@@ -61,6 +61,8 @@ interface Stats {
     endpoint: string;
     sessionId: string | null;
     createdAt: string | null;
+    userMessage: string | null;
+    detail: string | null;
   }>;
   recentErrorCount: number;
   errorAlert: boolean;
@@ -1167,6 +1169,22 @@ export default function AdminDashboard({ idToken, onNavigateToConversations }: {
                       </button>
                       {expandedError === log.id && (
                         <div className="px-4 pb-3 space-y-2">
+                          {log.userMessage && (
+                            <div>
+                              <span className="text-gray-500 text-xs">User message: </span>
+                              <span className="text-gray-300 text-xs">
+                                {log.userMessage}
+                              </span>
+                            </div>
+                          )}
+                          {log.detail && (
+                            <div>
+                              <span className="text-gray-500 text-xs">Detail: </span>
+                              <span className="text-yellow-400 font-mono text-xs">
+                                {log.detail}
+                              </span>
+                            </div>
+                          )}
                           {log.sessionId && (
                             <div>
                               <span className="text-gray-500 text-xs">Session ID: </span>

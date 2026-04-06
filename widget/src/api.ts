@@ -2,7 +2,7 @@ export interface SSECallbacks {
   onMetadata: (data: { sessionId: string; conversationId: string }) => void;
   onDelta: (data: { text: string }) => void;
   onDone: () => void;
-  onError: (data: { message: string }) => void;
+  onError: (data: { message: string; detail?: string }) => void;
 }
 
 async function fetchWithRetry(
@@ -42,29 +42,32 @@ export async function sendMessage(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, sessionId }),
     });
-  } catch {
-    callbacks.onError({ message: "Something went wrong. Please try again." });
+  } catch (err) {
+    const detail = err instanceof Error && err.name === "AbortError" ? "timeout" : "network";
+    callbacks.onError({ message: "Something went wrong. Please try again.", detail });
     return;
   }
 
   if (response.status === 503) {
-    callbacks.onError({ message: "Chat is temporarily unavailable" });
+    callbacks.onError({ message: "Chat is temporarily unavailable", detail: "503" });
     return;
   }
 
   if (response.status === 429) {
-    callbacks.onError({ message: "You've sent a lot of messages. Please wait a few minutes before trying again." });
+    callbacks.onError({ message: "You've sent a lot of messages. Please wait a few minutes before trying again.", detail: "429" });
     return;
   }
 
   if (!response.ok) {
-    callbacks.onError({ message: "Something went wrong. Please try again." });
+    let serverError = "";
+    try { serverError = (await response.json()).error || ""; } catch {}
+    callbacks.onError({ message: "Something went wrong. Please try again.", detail: `${response.status}${serverError ? `: ${serverError}` : ""}` });
     return;
   }
 
   const reader = response.body?.getReader();
   if (!reader) {
-    callbacks.onError({ message: "Something went wrong. Please try again." });
+    callbacks.onError({ message: "Something went wrong. Please try again.", detail: "no-stream" });
     return;
   }
 

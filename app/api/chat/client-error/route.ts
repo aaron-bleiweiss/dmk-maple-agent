@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { error, sessionId, source, userMessage } = body;
+    const { error, sessionId, source, userMessage, detail } = body;
 
     if (!error || typeof error !== "string") {
       return Response.json(
@@ -33,6 +33,7 @@ export async function POST(request: NextRequest) {
       endpoint: `client/${source || "unknown"}`,
       sessionId: sessionId || null,
       userMessage: userMessage ? String(userMessage).slice(0, 500) : null,
+      detail: detail ? String(detail).slice(0, 500) : null,
       createdAt: FieldValue.serverTimestamp(),
     });
 

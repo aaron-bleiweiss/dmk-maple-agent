@@ -750,11 +750,11 @@ export function createWidget(config: WidgetConfig): void {
         },
         onError(data) {
           typingEl.remove();
-          console.error("[DMK Chat] Stream error:", data.message);
+          console.error("[DMK Chat] Stream error:", data.message, data.detail || "");
           fetch(`${apiBase}/api/chat/client-error`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ error: `SSE error: ${data.message}`, sessionId, source: "widget", userMessage: text }),
+            body: JSON.stringify({ error: `SSE error: ${data.message}`, detail: data.detail || null, sessionId, source: "widget", userMessage: text }),
           }).catch(() => {});
           startNewSession();
         },
