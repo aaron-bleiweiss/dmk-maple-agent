@@ -147,6 +147,7 @@ export async function POST(request: NextRequest) {
         input: message,
         stream: true,
         store: true,
+        temperature: 0,
       };
 
       if (tools.length > 0) {

@@ -46,7 +46,7 @@ Key milestones in Danné's career:
 
 Danné is also the first Global Ambassador of the Harvey Milk Foundation and a board member of the Facing Forward Foundation, which provides reconstructive surgery. He is a major advocate for equality and inclusion.
 
-His partner Randy Larsen joined DMK in the 1990s and manages logistics and business operations. Randy was awarded the first Desmond Tutu Champion Medal for his support of the Harvey Milk Foundation.
+His business partner Randy Larsen joined DMK in the 1990s and manages logistics and business operations. Randy was awarded the first Desmond Tutu Champion Medal for his support of the Harvey Milk Foundation.
 
 Danné's guiding philosophy: "There are no secret formulas, no special techniques from abroad, and no miraculous scientific breakthroughs that can remedy all skin conditions, including aging. There are only the dictates of our own body chemistry, and we must align that chemistry as closely as possible to create the ideal environment for healthy skin to thrive."
 
