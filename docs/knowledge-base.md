@@ -435,6 +435,9 @@ URL: https://dannemking.com/skin-care-professional/dmk-certified/
 **Step 1: Fundamentals of Skin Revision (Introductory Webinar)**
 A 2.5-hour theoretical webinar that serves as the gateway to becoming a DMK Certified Esthetician. Upon completion, you receive a DMK account and can order Enzyme Masque #1.
 
+**Opening Order**
+The typical opening order to start a DMK account ranges from $2,500 to $5,000, depending on the products and treatments selected.
+
 **Step 2: Program One — Skin Revision Training**
 A 2-day intensive, hands-on course covering DMK's advanced skin revision treatments. Requires completion of the Fundamentals webinar. Open exclusively to licensed estheticians.
 
