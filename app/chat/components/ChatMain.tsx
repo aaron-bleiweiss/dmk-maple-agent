@@ -26,12 +26,6 @@ interface ChatMainProps {
   onToggleSidebar: () => void;
 }
 
-const DEFAULT_QUESTIONS = [
-  "What products does DMK offer?",
-  "How can I contact support?",
-  "Tell me about your services",
-];
-
 export default function ChatMain({
   sessionId,
   onSessionCreated,
@@ -46,7 +40,6 @@ export default function ChatMain({
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [chatDisabled, setChatDisabled] = useState(false);
-  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>(DEFAULT_QUESTIONS);
   const [assistantCount, setAssistantCount] = useState(0);
   const [hasRated, setHasRated] = useState(false);
   const [showRating, setShowRating] = useState(false);
@@ -93,15 +86,6 @@ export default function ChatMain({
       .catch(() => {});
   }, []);
 
-  // Fetch suggested questions
-  useEffect(() => {
-    fetch("/api/chat/suggested-questions")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.questions?.length > 0) setSuggestedQuestions(data.questions);
-      })
-      .catch(() => {});
-  }, []);
 
   // Fetch business hours
   useEffect(() => {
@@ -471,24 +455,13 @@ export default function ChatMain({
               ) : (
                 <>
                   <h2 className="text-2xl font-semibold text-[#1a1a1a] mb-2">
-                    Hi! How can we help you today?
+                    DMK Training Assistant
                   </h2>
-                  <p className="text-gray-500 mb-8">
-                    Ask us anything about DMK.
+                  <p className="text-gray-500 mb-8 max-w-md text-center">
+                    Hey! Welcome to the DMK training assistant. Ask me anything about protocols, products, skin conditions, or DMK training materials.
                   </p>
                 </>
               )}
-              <div className="flex flex-wrap gap-3 justify-center">
-                {suggestedQuestions.map((q, i) => (
-                  <button
-                    key={i}
-                    onClick={() => handleSend(q)}
-                    className="px-4 py-2 rounded-full border border-[#275B4E] text-[#275B4E] text-sm hover:bg-[#275B4E] hover:text-white transition"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
             </div>
           )}
 

@@ -13,8 +13,8 @@ import { createWidget } from "./chat-widget";
   const position = scriptTag.getAttribute("data-position") || "bottom-right";
   const greeting =
     scriptTag.getAttribute("data-greeting") ||
-    "Hi! How can we help you today?";
-  const title = scriptTag.getAttribute("data-title") || "Chat with us";
+    "Hey! Welcome to the DMK training assistant. Ask me anything about protocols, products, skin conditions, or DMK training materials.";
+  const title = scriptTag.getAttribute("data-title") || "DMK Training Assistant";
 
   // Check if API is reachable before injecting widget
   fetch(`${apiBase}/api/health`)

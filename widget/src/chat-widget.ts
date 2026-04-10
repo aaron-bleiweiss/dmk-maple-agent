@@ -100,7 +100,6 @@ export function createWidget(config: WidgetConfig): void {
   let assistantResponseCount = 0;
   let ratingShown = false;
   let hasRated = false;
-  let suggestedQuestionsShown = false;
   let leadCaptureShown = false;
   let leadSubmitted = false;
   let isOutsideHours = false;
@@ -307,11 +306,11 @@ export function createWidget(config: WidgetConfig): void {
 
   // --- Message helpers ---
   function stripMarkdown(text: string): string {
+    // Note: markdown links [text](url) and **bold** are intentionally
+    // preserved here and converted to <a> / <strong> tags later in linkifyText.
     return text
       .replace(/\[NO_ANSWER\]\s*/g, "")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$2")
       .replace(/^#{1,3}\s+/gm, "")
-      .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/__(.+?)__/g, "$1")
       .replace(/__/g, "")
       .replace(/\u2014/g, " - ")
@@ -325,10 +324,45 @@ export function createWidget(config: WidgetConfig): void {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
-    const linked = escaped.replace(
-      /https?:\/\/[^\s<>&"')\]]+[^\s<>&"')\].,!?]/g,
-      (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
+
+    // Convert **bold** to <strong>. Done after HTML escape (so `*` survives
+    // intact) and before the markdown-link / bare-URL walks below — the
+    // resulting <strong> tags act as natural URL boundaries since the URL
+    // regex excludes < and >.
+    const boldified = escaped.replace(
+      /\*\*(.+?)\*\*/g,
+      "<strong>$1</strong>"
     );
+
+    // Walk the string, splitting it around markdown links so we can emit <a>
+    // tags with the friendly link text. Bare URLs in the gaps between markdown
+    // links still get auto-linked by the existing URL regex.
+    const mdLinkRe = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+    const bareUrlRe = /https?:\/\/[^\s<>&"')\]]+[^\s<>&"')\].,!?]/g;
+    const linkifyBare = (s: string) =>
+      s.replace(
+        bareUrlRe,
+        (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
+      );
+
+    const pieces: string[] = [];
+    let lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = mdLinkRe.exec(boldified)) !== null) {
+      if (m.index > lastIndex) {
+        pieces.push(linkifyBare(boldified.slice(lastIndex, m.index)));
+      }
+      const linkText = m[1];
+      const linkUrl = m[2];
+      pieces.push(
+        `<a href="${linkUrl}" target="_blank" rel="noopener noreferrer">${linkText}</a>`
+      );
+      lastIndex = m.index + m[0].length;
+    }
+    if (lastIndex < boldified.length) {
+      pieces.push(linkifyBare(boldified.slice(lastIndex)));
+    }
+    const linked = pieces.join("");
     const lines = linked.split("\n");
     const result: string[] = [];
     let i = 0;
@@ -457,36 +491,6 @@ export function createWidget(config: WidgetConfig): void {
       greetEl.className = "dmk-chat-greeting";
       greetEl.textContent = text;
       messagesContainer.appendChild(greetEl);
-    }
-  }
-
-  async function showSuggestedQuestions() {
-    if (suggestedQuestionsShown) return;
-    suggestedQuestionsShown = true;
-    try {
-      const res = await fetch(`${apiBase}/api/chat/suggested-questions`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const questions: string[] = data.questions || [];
-      if (questions.length === 0) return;
-
-      const container = document.createElement("div");
-      container.className = "dmk-chat-suggested";
-      for (const q of questions) {
-        const btn = document.createElement("button");
-        btn.className = "dmk-chat-suggested-btn";
-        btn.textContent = q;
-        btn.addEventListener("click", () => {
-          container.remove();
-          textarea.value = q;
-          handleSend();
-        });
-        container.appendChild(btn);
-      }
-      messagesContainer.appendChild(container);
-      scrollToBottom();
-    } catch {
-      // silently fail
     }
   }
 
@@ -818,18 +822,15 @@ export function createWidget(config: WidgetConfig): void {
     assistantResponseCount = 0;
     ratingShown = false;
     hasRated = false;
-    suggestedQuestionsShown = false;
     leadCaptureShown = false;
     setCookie("dmk_session_id", "", -1);
     messagesContainer.innerHTML = "";
     if (isOutsideHours) {
       checkBusinessHours().then((msg) => {
         showGreeting(msg || undefined);
-        showSuggestedQuestions();
       });
     } else {
       showGreeting();
-      showSuggestedQuestions();
     }
   }
 
@@ -873,7 +874,6 @@ export function createWidget(config: WidgetConfig): void {
           loadExistingSession();
         } else {
           showGreeting(afterHoursMsg || undefined);
-          showSuggestedQuestions();
         }
       }
     }

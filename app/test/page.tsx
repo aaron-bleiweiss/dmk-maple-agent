@@ -9,8 +9,8 @@ export default function TestPage() {
         src="/widget.js"
         data-api=""
         data-accent-color="#275B4E"
-        data-title="DMK Skin Revision"
-        data-greeting="Hi! How can we help you today?"
+        data-title="DMK Training Assistant"
+        data-greeting="Hey! Welcome to the DMK training assistant. Ask me anything about protocols, products, skin conditions, or DMK training materials."
         strategy="afterInteractive"
       />
     </div>

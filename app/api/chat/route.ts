@@ -162,14 +162,27 @@ export async function POST(request: NextRequest) {
     };
 
     console.log("[Chat API] OpenAI request starting:", Date.now() - startTime, "ms");
+    console.log("[Chat API] OpenAI request params:", {
+      model: MODEL,
+      hasTools: tools.length > 0,
+      previousResponseId,
+      messageLength: message.length,
+    });
     let stream: StreamType;
     try {
       stream = await callOpenAI(previousResponseId);
     } catch (err: unknown) {
+      console.error("[Chat API] OpenAI call failed:", err);
       // If previous_response_id expired, retry without it
       const errMsg = err instanceof Error ? err.message : String(err);
       if (previousResponseId && errMsg.includes("previous_response_id")) {
-        stream = await callOpenAI(null);
+        console.log("[Chat API] Retrying without previous_response_id");
+        try {
+          stream = await callOpenAI(null);
+        } catch (retryErr: unknown) {
+          console.error("[Chat API] OpenAI retry also failed:", retryErr);
+          throw retryErr;
+        }
       } else {
         throw err;
       }
@@ -206,12 +219,17 @@ export async function POST(request: NextRequest) {
                   `event: delta\ndata: ${JSON.stringify({ text: delta })}\n\n`
                 )
               );
-            } else if (event.type === "response.completed") {
-              const response = event.response;
-              if (response) {
-                responseId = response.id || "";
-                inputTokens = response.usage?.input_tokens || 0;
-                outputTokens = response.usage?.output_tokens || 0;
+            } else {
+              // Log every non-delta event so we can see the full shape of what OpenAI returns.
+              // (Deltas are skipped to avoid one log line per token.)
+              console.log("[Chat API] OpenAI event:", event.type, JSON.stringify(event));
+              if (event.type === "response.completed") {
+                const response = event.response;
+                if (response) {
+                  responseId = response.id || "";
+                  inputTokens = response.usage?.input_tokens || 0;
+                  outputTokens = response.usage?.output_tokens || 0;
+                }
               }
             }
           }
@@ -255,6 +273,7 @@ export async function POST(request: NextRequest) {
           });
         } catch (err) {
           // Stream-level error (OpenAI stream failure, etc.)
+          console.error("[Chat API] Stream processing error:", err);
           try {
             controller.enqueue(
               encoder.encode(
@@ -279,6 +298,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (err) {
+    console.error("[Chat API] Top-level error:", err);
     await logError(err, "POST /api/chat", sessionId);
     return Response.json(
       { error: "An internal error occurred." },
